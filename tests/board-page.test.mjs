@@ -150,6 +150,38 @@ async function wild(t, touch) {
 test('whatever is pressed, typed or changed on the page, nothing breaks, each card has its place and no answer is lost', (t) => wild(t, false));
 test('the same by touch, on a phone', (t) => wild(t, true));
 
+test('the stage of the version that is looked at stands beside the name, never cut, and its label has the room it needs', async (t) => {
+  const at = toy({ files: {} }); const its = await browser({ width: 390, height: 844 });
+  if (!its) { at.away(); t.skip('no browser on this computer'); return; }
+  const server = spawn(process.execPath, [path.join(HERE, 'board.mjs'), at.root, '--here'], { env: { ...at.env, AEP_OPENED: path.join(at.top, 'opened') } });
+  try {
+    const url = await new Promise((done) => { server.stdout.on('data', (text) => { const found = /http\S+/.exec(text); if (found) done(found[0]); }); });
+    await its.send('Page.navigate', { url });
+    for (let i = 0; i < 100 && !(await its.run('typeof S !== "undefined" && Boolean(S)').catch(() => false)); i += 1) await new Promise((done) => setTimeout(done, 100));
+    const one = (n, more) => ({ name: `i${n}`, label: `Iteration ${n}`, kind: 'was', out: true, tag: `${n}.0.0`, all: 1, done: 1, cards: [{ id: `c${n}`, title: 'A line', col: 3, state: 'done', say: '' }], ...more });
+    const wish = { name: 'later', label: 'Later', kind: 'later', all: 1, done: 0, cards: [{ id: 'l', title: 'An idea', col: 0, state: 'next', say: '' }] };
+    const LOOK = `(() => { const el = $('stage'); return el.hidden ? null : [el.textContent, el.className, el.dataset.tip]; })()`;
+    const shows = (stage, more) => its.run(`take(${JSON.stringify({ id: 'x', name: 'Bakery shop', computer: 'here', current: 'i3', loose: [], iterations: [one(1), one(2, { stage: 'alpha' }), one(3, { kind: 'now', out: undefined, stage }), wish], ...more })}); ${LOOK}`);
+    const BETA = ['Beta', 'tag', 'Version 3.0.0 is not out yet.\nPeople begin to rely on it, faults go first'];
+    assert.deepEqual(await shows('beta'), BETA);
+    const picks = (name) => its.run(`show('${name}'); ${LOOK}`);
+    assert.deepEqual(await picks('i2'), ['Alpha', 'tag out', 'Version 2.0.0 is out.\nA few people try it, it may break']);
+    assert.equal(await picks('i1'), null, 'nobody wrote its stage'); assert.equal(await picks('later'), null);
+    assert.deepEqual(await picks('i3'), BETA);
+    assert.deepEqual(await shows(null), ['No stage yet', 'tag', 'Version 3.0.0 is not out yet.\nNobody set it, so it is treated like production']);
+    assert.equal(await shows(undefined), null, 'sent by an older AEP: nothing is claimed');
+    // A long name gives way, the badge never; the box of its label is as high as its two lines.
+    await shows('beta', { name: 'Bakery shop for the whole neighbourhood and beyond' });
+    assert.deepEqual(await its.run(`new Promise((done) => { hint($('stage'), 0); setTimeout(() => done([clipped(document.querySelector('h1')), clipped($('stage')) || $('stage').getBoundingClientRect().right > innerWidth, $('tip').offsetHeight]), 600); })`), [true, false, 40]);
+    // It comes out: dashed until its number on the line turns green, and then with it.
+    const next = { id: 'x', name: 'Bakery shop', computer: 'here', current: 'i4', loose: [], iterations: [one(2, { stage: 'alpha' }), one(3, { stage: 'beta' }), one(4, { kind: 'now', out: undefined, stage: 'production' })] };
+    // Watched from the very moment it comes, on a slow computer too, and until the next one is shown.
+    const seen = await its.run(`new Promise((done) => { const all = []; const look = () => { const now = [document.querySelector('#road .main .tag').className, $('stage').className, $('stage').textContent].join(); if (all.at(-1) !== now) all.push(now); if (/Production$/.test(now) || Date.now() > end) { clearInterval(at); done(all); } }; const end = Date.now() + 30000; const at = setInterval(look, 20); take(${JSON.stringify(next)}); look(); })`);
+    assert.deepEqual(seen, ['tag,tag,Beta', 'tag out settle,tag out settle,Beta', 'tag,tag,Production']);
+    assert.deepEqual(its.errors, []);
+  } finally { server.kill(); await its.end(); at.away(); }
+});
+
 test('a whole round on the open page: a job begins, needs the person, goes in, the iteration is accepted, a feature goes, the next begins', async (t) => {
   const PAGE = (n, lines, next = '') => `# Bakery shop: iteration ${n}, for the street\n\n- agreed: 2027-01-03, ${lines.length} lines\n\n## must\n\n${lines.map((one) => `- ${one}\n`).join('')}\n## next\n\n${next}`;
   const feature = (title, n) => `---\narea: selling\niteration: i${n}\nproof: \`test/a.mjs\`\n---\n# ${title}\n\nA sentence on it.\n`;

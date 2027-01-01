@@ -1,6 +1,6 @@
 # <the product>: iteration <n>, <what it is for, in a few words>
 
-- becomes: <the product's version it will go out as, 1.3.0. No such numbers: leave this line out>
+- becomes: <the product's version it will go out as, 1.3.0. It reaches another stage with it: "1.3.0, beta". No such numbers: leave this line out>
 - agreed: <not yet, or the date and the number of lines: 2027-01-03, 9 lines>
 
 <What the person gets when this is done, in a sentence or two. For whom, and what they do with it.>

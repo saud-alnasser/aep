@@ -40,7 +40,7 @@ read when an iteration is planned. A small fix or a try-out touches none of it.
 counts: look at its tags, its releases and where it keeps its number, and go on in that way. It has none yet: `major.minor.patch`. From
 1.0 on a break of what people rely on, or a wholly new stage, moves the first number, something new the middle one, a repair the last. Below 1.0 a
 break or a large step moves the middle one, all else the last. You propose that number, and it is fixed when it is out; the
-iteration's own, 1, 2, 3, never changes. A repair in between has no iteration of its own. What carries no number, such as a report,
+iteration's own, 1, 2, 3, never changes. It is to reach another stage: `becomes: 1.3.0, beta`, and `stage:` in `.aep/project.md` moves when it is out. A repair in between has no iteration of its own. What carries no number, such as a report,
 leaves the line out. The person may well say "version" for both.
 
 What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
@@ -99,7 +99,7 @@ What was accepted is a promise; its code isn't. Its tests hold it.
    they can try. Then each ticked line becomes a page in `features/`, but for one that says `Changes:`, whose page is right already, with
    a line for the iteration in `iterations.md`, and `next` is a draft until they say that it starts.
 5. **It goes out,** under its number, which stands where the product keeps it; then its line in `iterations.md` says
-   `out as`, and `Opens:` where this very version can still be opened later, if it can. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.
+   `out as`, with the stage it came out in, `out as 1.3.0, alpha`, and `Opens:` where this very version can still be opened later, if it can. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.
 
 Between two iterations a single wish is done as a job, and gets its page right away,
 with the version it came in.

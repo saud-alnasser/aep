@@ -65,8 +65,11 @@ h1,.one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .wrap{max-width:var(--wide);margin:auto;padding:clamp(20px,4vw,44px) clamp(12px,4vw,40px)}
 .head{display:flex;min-height:48px;align-items:center;gap:14px}
-.head>div:first-of-type{flex:1 1 200px}
+.head>div:first-of-type{flex:1 1 200px;min-width:0}
 h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0}
+#name{display:flex;align-items:center;gap:9px}
+#name h1{min-width:0}
+#stage{flex:none;line-height:18px;padding:0 7px;border-radius:6px;white-space:nowrap;cursor:default;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #num{min-height:20px;margin-top:2px;color:var(--mut);font-variant-numeric:tabular-nums}
 #num b{font-weight:400;display:inline-block}
 #num small{display:inline-block;font-size:14px;color:var(--done);margin-inline-start:8px}

@@ -382,6 +382,22 @@ test('a card says what it is about in the words of its line, and nothing where t
   assert.deepEqual(at.see().loose.map((one) => [one.title, one.about, one.jobs]).sort(), [['A chore', 'The photos are smaller, so the shop opens faster.', 1], ['Another', undefined, 1]]);
 });
 
+test('each version has its own stage, and none is guessed', async () => {
+  const at = await shop({ ...pages(LIST.replace('out as 2.0.0:', 'out as 2.0.0, alpha: now in production,')), '.aep/project.md': '- stage: beta since 2027-01-03; voice: pre-alpha\n' });
+  const all = () => at.see().iterations.map((one) => [one.name, one.tag, one.stage]);
+  assert.deepEqual(all(), [['i1', '2.0.0', 'alpha'], ['i2', '2.1.0', 'beta'], ['next', undefined, undefined], ['later', undefined, undefined]]);
+  const old = at.see().iterations[0]; assert.equal(old.out, true);
+  // The next one may be meant for another stage: it says so, and its number stays a number.
+  at.change('.aep/finish.md', '- becomes: 2.1.0\n', '- becomes: 2.1.0, Production\n');
+  assert.deepEqual(all()[1], ['i2', '2.1.0', 'production']);
+  at.change('.aep/finish.md', '- becomes: 2.1.0, Production\n', '- becomes: 2.1.0\n');
+  const says = (text) => { at.put({ '.aep/project.md': text }); return all()[1][2]; };
+  for (const [line, want] of [['- stage: Pre-alpha', 'pre-alpha'], ['- stage: alpha (a few friends)', 'alpha'], ['stage: production, since 2026', 'production'], ['- stage: live since 2026-01-01', 'live'], ['- stage: ; voice: alpha', null], ['- stage: <pre-alpha, alpha, beta or production>', null], ['- what: a shop on stage: beta', null], ['', null]]) assert.equal(says(`${line}\n`), want, line);
+  // An old one without a word has none, whatever the project is now.
+  at.put({ '.aep/project.md': '- stage: production\n', ...pages(LIST) });
+  assert.deepEqual(all()[0], ['i1', '2.0.0', undefined]);
+});
+
 test('the play button opens the iteration that is looked at, that very state or nothing', async () => {
   const at = await shop({ 'shop.html': '', 'old/shop.html': '', '.aep/project.md': '- try: shop.html\n' });
   const of = (name) => { const its = at.see().iterations.find((one) => one.name === name); return its.tries ? its.tries.url ?? path.relative(at.root, its.tries.file).replace(/\\/g, '/') : its.how ? { how: its.how } : its.cant; };
