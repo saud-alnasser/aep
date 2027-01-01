@@ -75,9 +75,10 @@ function parts(text) {
 }
 shown?.onMessage((its) => {
   if (typeof its?.say !== 'string' || typeof its.id !== 'string' || !its.say.trim()) return;
-  const left = parts(its.say.slice(0, 60_000));
+  const left = parts(its.say);
   let threadId;
   let busy = false;
+  heard(its.id);
   const send = async () => {
     if (busy) return;
     busy = true;

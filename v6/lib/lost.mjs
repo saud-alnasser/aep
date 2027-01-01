@@ -270,9 +270,11 @@ export function lost(one, call, { record, powershell, skip, stashed, fetched, go
   const into = movesIn(one, powershell);
   if (into?.unread) return { kind: 'save', what: 'this moves something into a place that agents clear, and what it is can\'t be read here', ask: '', way: `Write out what it moves. It is the person's and has to move: to ~/.aep/held/${THEIRS}<date>/` };
   // What would be asked about where it lies doesn't come in under a name that lets it go.
-  // Back into a work folder that stands is the way home, and there it is looked at again.
-  const back = into && place(into.into) === 'worktrees' && project(stat(into.into)?.isDirectory() ? into.into : path.dirname(into.into))?.worktree;
-  const from = into ? [...into.from.filter((file) => place(file) && !back).flatMap(kept).filter((file) => !isOld(file)), ...goesFrom(into.from.filter((file) => !place(file)), did, '').flatMap((its) => its.files)] : [];
+  // What Git ignores in a work folder that stands was built there: back is its way home, and there it is looked at again.
+  const inside = into && stat(into.into)?.isDirectory();
+  const tree = into && place(into.into) === 'worktrees' && project(inside ? into.into : path.dirname(into.into));
+  const back = (file) => tree?.worktree && ask(tree.root, 'patterns', 'check-ignore', '-q', `${inside ? path.join(into.into, path.basename(file)) : into.into}${stat(file)?.isDirectory() ? '/' : ''}`) !== null;
+  const from = into ? [...into.from.filter((file) => place(file) && !back(file)).flatMap(kept).filter((file) => !isOld(file)), ...goesFrom(into.from.filter((file) => !place(file)), did, '').flatMap((its) => its.files)] : [];
   if (from.length) return { kind: 'save', what: `this would move ${list(from)} into a place that agents clear, and nothing else has ${from.length > 1 ? 'them' : 'it'}`, ask: '', way: `Copy it in and leave the original where it is. It has to move: ${aside(from).replace('keep it instead: ', '')}` };
   // Unsaved work leaves its work folder only under a name that says so.
   const work = into && place(into.into) !== 'worktrees' && !isWork(into.into) ? goesFrom(into.from.filter((file) => place(file) === 'worktrees'), did, '').flatMap((its) => its.files) : [];

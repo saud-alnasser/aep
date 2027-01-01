@@ -11,6 +11,7 @@
 - [x] **<one that is in main>**: <its sentence>. Shown: `<the test>`, <or what was tried, where and when>
 - [ ] **<one the person didn't name>**: <…>. Added: <why it belongs>
 - [ ] **<one that alters something accepted>**: <…>. Changes: <the feature>, was <so>, is <so>
+- [ ] **<one that takes something out>**: <…>. Changes: <the feature>, taken out, because <…>
 - [x] **<one that worked and no longer does>**: <…>. Shown: `<the test>`. Broken: <date, what happens>
 
 <One line is one thing a person would notice, never a layer or a task. They are in the order in which they

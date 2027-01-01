@@ -131,7 +131,7 @@ test('what the project built has a way out of the place for originals', () => {
   at.chat.ran(way);
   passes(at, `rm -rf ${H}/work-*`);
   // No other way round for an original.
-  first(at, /would move/, `mv ${H}/theirs-2/thesis.pdf .aep/scratch/`, `mv ${H}/theirs-2/thesis.pdf .aep/worktrees/gone/`, `mv ${H}/theirs-2 ${H}/mine`, `mv private/thesis.pdf ${job}/`);
+  first(at, /would move/, `mv ${H}/theirs-2/thesis.pdf .aep/scratch/`, `mv ${H}/theirs-2/thesis.pdf .aep/worktrees/gone/`, `mv ${H}/theirs-2/thesis.pdf ${job}/`, `mv ${H}/theirs-2 ${H}/mine`, `mv private/thesis.pdf ${job}/`);
 });
 
 test('a yes of somebody who was asked too often is a yes, and no more than one', () => {

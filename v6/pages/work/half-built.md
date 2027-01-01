@@ -12,6 +12,7 @@ Nothing is posted, closed or labelled there.
 
 1. **What it does:** `.aep/features/`, a page for each feature, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.
+   An early `.aep/features.md`, or its like, becomes pages line by line, each with its proof; its iterations go to `iterations.md`.
    Each one is checked and gets a clear end: it works, and has its proof; or it doesn't, or only half, and is a line in
    `finish.md` that says what is missing. Helpers can each take an area.
    Then `.aep/iterations.md`, from tags, releases and the changelog: what went out, when, and what it gave. Which version a feature

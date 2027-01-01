@@ -40,7 +40,7 @@ function projects() {
     const its = (file) => open(bare(read(path.join(folder, '.aep', file)) ?? '')).trim();
     const jobs = openJobs(folder).sort((a, b) => (a.name < b.name ? -1 : 1)).map(({ file, name: one }) => `### ${one.slice(0, -3)}\n\n${open(bare(read(file) ?? '')).trim().replace(/^#/gm, '####')}`);
     const how = far(folder);
-    const parts = [`# ${name}`, its('project.md') || 'Its stage is written nowhere: treat it as live, with users.', its('rules.md') && `## rules\n\n${its('rules.md')}`, how && `## finish line\n\n${inWords(how)}\n\n${its('finish.md').replace(/^#/gm, '###')}`, does(path.join(folder, '.aep')) && `## what it does\n\n${open(does(path.join(folder, '.aep'))).trim().replace(/^#/gm, '##')}`, jobs.length && `## open jobs\n\n${jobs.join('\n\n')}`];
+    const parts = [`# ${name}`, its('project.md') || 'Its stage is written nowhere: treat it as live, with users.', its('rules.md') && `## rules\n\n${its('rules.md')}`, how && `## finish line\n\n${inWords(how)}\n\n${its('finish.md').replace(/^#/gm, '###')}`, does(path.join(folder, '.aep')) && `## what it does\n\n${does(path.join(folder, '.aep'), open).trim().replace(/^#/gm, '##')}`, jobs.length && `## open jobs\n\n${jobs.join('\n\n')}`];
     return [`projects/${name}.md`, `${parts.filter(Boolean).join('\n\n')}\n`];
   });
 }

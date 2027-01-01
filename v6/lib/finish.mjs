@@ -36,7 +36,8 @@ function feature(text) {
   const title = /^# +(.+?)\s*$/m.exec(body)?.[1];
   if (!title || title.startsWith('<')) return null;
   const rows = [];
-  for (const row of body.replace(/^# .*$/m, '').replace(/```[\s\S]*?```|<!--[\s\S]*?-->|^<[\s\S]*?>$/gm, '').split('\n')) {
+  // What stands under a further heading is for who opens the page.
+  for (const row of body.replace(/^# .*$/m, '').split(/^## /m)[0].replace(/```[\s\S]*?```|<!--[\s\S]*?-->|^<[\s\S]*?>$/gm, '').split('\n')) {
     const its = row.replace(/^[-*] +/, '').trim();
     if (!its || !rows.at(-1) || MARK.test(its)) rows.push(its);
     else rows[rows.length - 1] += ` ${its}`;
@@ -53,17 +54,23 @@ export function gather(pages, iterations = null) {
 }
 const pages = (folder) => { try { return fs.readdirSync(path.join(folder, 'features')).filter((one) => one.endsWith('.md')).sort(); } catch { return []; } };
 /** What the product does, from `features/` and `iterations.md` in this folder; null where there are none. */
-export function does(folder) {
+export function does(folder, clean = (text) => text) {
   const names = pages(folder);
   const iterations = read(path.join(folder, 'iterations.md'));
-  return names.length || iterations !== null ? gather(names.map((one) => read(path.join(folder, 'features', one)) ?? ''), iterations) : null;
+  return names.length || iterations !== null ? gather(names.map((one) => clean(read(path.join(folder, 'features', one)) ?? '')), iterations === null ? null : clean(iterations)) : null;
 }
+/** A list of before 6.3, which nothing reads any more. */
+const EARLY = 'an early list, `features.md`, is read by nothing any more: each of its lines becomes a page in `features/`, its iterations go to `iterations.md`, as work/half-built.md says';
+export const early = (folder) => (fs.existsSync(path.join(folder, 'features.md')) ? EARLY : null);
 
 /** Why a proof doesn't stand, or null. Whether its test passes only a run can say. */
 export function lacks(line, root) {
   const shown = /\bShown: *(.+?)(?=\. (?:Broken|Added|Changes|Found, not agreed):|$)/i.exec(line)?.[1];
   if (!shown) return 'nothing shows it';
-  const gone = [...shown.matchAll(/`([^`]+)`/g)].map(([, one]) => one.split(/[\s:#]/)[0]).find((one) => /^[\w@.()[\]/\\-]+\.\w+$/.test(one) && !fs.existsSync(path.join(root, one)));
+  // Each name of a file in it, also inside a command. An address, a version or a tag is none.
+  const words = [...shown.matchAll(/`([^`]+)`/g)].flatMap(([, one]) => one.replace(/"[^"]*"|'[^']*'/g, ' ').split(/\s+/)).map((one) => one.split(/[:#]/)[0]).filter(Boolean);
+  const isFile = (one) => /^[\w@.()[\]/\\-]+\.[a-z]\w*$/i.test(one) && (/[/\\]/.test(one) ? !/^[\w-]+(\.[\w-]+)+[/\\]/.test(one) : /\.([cm]?[jt]sx?|py|rs|go|java|kts?|rb|php|cs|fs|swift|dart|lua|exs?|scala|sh|ps1|bats|sql|html?|md|ya?ml|json|toml|png|jpe?g|gif|webp|svg|mp4|pdf|txt)$/i.test(one));
+  const gone = words.find((one) => isFile(one) && !fs.existsSync(path.join(root, one)));
   return gone ? `${gone} is gone` : null;
 }
 /** A line's few words in bold and the sentence after them; one without bold is all title. */
@@ -134,18 +141,19 @@ export function slips(root) {
   const base = main && ask(root, 'merge-base', main, 'HEAD')?.trim();
   const show = (name) => ask(root, 'show', `${base}:${name}`)?.replace(/\r\n/g, '\n') ?? '';
   const old = base ? (ask(root, 'ls-tree', '--name-only', base, '.aep/features/') ?? '').split('\n').filter((one) => one.endsWith('.md')) : [];
-  if (!its && !old.length) return [];
+  const list = base && ask(root, 'cat-file', '-e', `${base}:.aep/features.md`) !== null && !early(folder) && !pages(folder).length ? ['.aep/features.md is deleted, and no page in .aep/features/ has what it said'] : [];
+  if (!its && !old.length) return list;
   const same = (text) => text.toLowerCase().replace(/[`*]/g, '').replace(/[.:]$/, '').trim();
   const gone = (its?.loose ?? []).map((one) => [one, lacks(one, root)]).filter(([, why]) => / is gone$/.test(why)).map(([one, why]) => `"${short(one)}" has lost its proof: ${why}`);
   if (!base) return gone;
   const lines = its?.lines ?? [];
   const known = new Set([...lines, ...its?.held ?? []].map((one) => same(named(one).title)));
   const before = parts(show('.aep/finish.md'));
-  const done = [...before.must ?? [], ...before.may ?? []].filter((one) => /^\[x\]/i.test(one)).map((one) => named(one).title).filter((one) => !known.has(same(one)) && !/^(no |without )/i.test(one));
+  const done = [...before.must ?? [], ...before.may ?? []].filter((one) => /^\[x\]/i.test(one) && !/\bChanges:/.test(one)).map((one) => named(one).title).filter((one) => !known.has(same(one)));
   const there = new Set(pages(folder));
   const asked = [...lines, ...before.must ?? [], ...before.may ?? []].map(same);
   const left = old.filter((one) => !there.has(path.basename(one))).map((one) => [one, feature(show(one))?.title]).filter(([, title]) => title && !known.has(same(title)) && !asked.some((one) => one.includes(same(title))));
-  return [...done.map((one) => `"${one}" was done, and now no line and no page of a feature has it`), ...left.map(([one, title]) => `${one} is deleted, and no line of finish.md takes "${title}" out or changes it`), ...gone];
+  return [...list, ...done.map((one) => `"${one}" was done, and now no line and no page of a feature has it`), ...left.map(([one, title]) => `${one} is deleted, and no line of finish.md says "Changes: ${title}"`), ...gone];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -162,5 +170,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (one && (!area || one.area.toLowerCase() === area)) console.log(`- ${path.join(folder, 'features', name).replaceAll('\\', '/')}: ${one.title} (${one.area})${why ? `, not known: ${why}` : ''}`);
     }
   } else for (const { folder, its } of found) console.log(`${folder.replaceAll('\\', '/')}\n${inWords(its)}${list('In repair', its.broken)}${list('Not known', [...its.must.unknown, ...its.may.unknown, ...its.loose], (one) => ` (${lacks(one, root)})`)}${list('Open', its.open)}${list('Would be lost', folder === path.join(root, '.aep') ? slips(root) : [], null)}`);
-  if (!found.length) { console.error(`${from} has no finish line yet.`); process.exitCode = 1; }
+  const old = early(path.join(root, '.aep'));
+  if (old) console.log(`In .aep/ ${old}.`);
+  if (!found.length && !old) { console.error(`${from} has no finish line yet.`); process.exitCode = 1; }
 }

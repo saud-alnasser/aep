@@ -100,12 +100,33 @@ test('a feature that would be lost without a word is named with the check, and s
   fs.rmSync(path.join(at.root, 'test/pay.mjs'));
   const said = check();
   assert.match(said, /"The day closes once" was done, and now no line and no page/);
-  assert.match(said, /features\/discount\.md is deleted, and no line of finish\.md takes "A discount by hand" out/);
+  assert.match(said, /features\/discount\.md is deleted, and no line of finish\.md says "Changes: A discount by hand"/);
   assert.match(said, /"A guest pays" has lost its proof: test\/pay\.mjs is gone/);
-  at.put({ '.aep/finish.md': rest.replace('## may', '- [x] No more "A discount by hand": it was given away. Shown: tried\n\n## may'), '.aep/features/closes.md': page('Selling', 'The day closes once', { iteration: 'i2', proof: 'tried' }), 'test/pay.mjs': '' });
+  at.put({ '.aep/finish.md': rest.replace('## may', '- [x] The price stands. Shown: tried. Changes: A discount by hand, taken out, because it was given away\n\n## may'), '.aep/features/closes.md': page('Selling', 'The day closes once', { iteration: 'i2', proof: 'tried' }), 'test/pay.mjs': '' });
   assert.doesNotMatch(check(), /before it goes in/);
   at.git('switch', '-q', 'main');
   assert.equal(at.wall('git merge close'), null);
+  // Accepted: a line that changed or took out something needs no page of its own.
+  at.git('merge', '-q', 'close'); at.git('switch', '-qc', 'next');
+  at.put({ '.aep/finish.md': fs.readFileSync(path.join(at.root, '.aep/finish.md'), 'utf8').replace(/- \[x\] The price stands.*\n/, '') });
+  assert.doesNotMatch(check(), /The price stands/);
+});
+
+test('a proof stands or falls by the files it names, also inside a command, and by nothing else', async () => {
+  const { lacks } = await import('../lib/finish.mjs');
+  const at = make({ files: { 'test/pay.mjs': '' } });
+  const of = (proof) => lacks(`Pay. i1. Shown: ${proof}`, at.root);
+  for (const one of ['`v1.2.1`', 'opened `shop.example.com`', '`shop.example.com/day.html`', '`node test/pay.mjs "a file.mjs"`', '`test/pay.mjs "both tills"`, and tried']) assert.equal(of(one), null, one);
+  assert.equal(of('`node test/gone.mjs`'), 'test/gone.mjs is gone');
+  assert.equal(of('`gone.test.ts`'), 'gone.test.ts is gone');
+});
+
+test('a list from before is named, and doesn\'t go without a word', () => {
+  const at = make({ files: { '.aep/features.md': '# What it does\n\n- A guest pays. i1\n', '.aep/project.md': '- check: node -e 0\n' } });
+  assert.match(far(at).out, /early list/);
+  assert.match(at.start('rules'), /early list.*half-built/);
+  at.git('switch', '-qc', 'move'); at.git('rm', '-q', '.aep/features.md'); at.git('commit', '-qm', 'gone');
+  assert.match(at.run('lib/check.mjs', {}, [at.root]).out, /features\.md is deleted, and no page/);
 });
 
 test('the two pages change no result of the check', () => {
@@ -122,14 +143,14 @@ test('the two pages change no result of the check', () => {
 });
 
 test('the private page shows a project\'s finish line, without what is private', () => {
-  const at = make({ files: { '.aep/finish.md': `${PAGE}\n## private\n\n- the landlord\n`, ...LIST, '.aep/iterations.md': DONE, 'test/pay.mjs': '' } });
+  const at = make({ files: { '.aep/finish.md': `${PAGE}\n## private\n\n- the landlord\n`, ...LIST, '.aep/features/rent.md': page('Selling', 'Rent a till', { more: 'By the day.\n\n## private\n\n- the landlord' }), '.aep/iterations.md': `${DONE}\n## private\n\n- the landlord\n`, 'test/pay.mjs': '' } });
   fs.mkdirSync(at.env.AEP_HOME, { recursive: true });
   fs.writeFileSync(path.join(at.env.AEP_HOME, 'projects.md'), `- shop: ${at.root.replaceAll('\\', '/')}\n`);
   const its = at.run('lib/shelf.mjs', {}, ['lay']);
   assert.equal(its.code, 0, its.err);
-  const page = fs.readFileSync(path.join(at.env.AEP_HOME, 'state/page/projects/shop.md'), 'utf8');
-  assert.match(page, /## finish line\n\nShop: iteration 2[\s\S]*Done: 2 of 5[\s\S]*pay by card[\s\S]*## what it does[\s\S]*A guest pays/);
-  assert.doesNotMatch(page, /landlord/);
+  const shelf = fs.readFileSync(path.join(at.env.AEP_HOME, 'state/page/projects/shop.md'), 'utf8');
+  assert.match(shelf, /## finish line\n\nShop: iteration 2[\s\S]*Done: 2 of 5[\s\S]*pay by card[\s\S]*## what it does[\s\S]*A guest pays/);
+  assert.doesNotMatch(shelf, /landlord/);
   for (const one of ['finish', 'features', 'job']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, `state/page/forms/${one}.md`)));
 });
 

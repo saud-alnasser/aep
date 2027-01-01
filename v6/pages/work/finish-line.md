@@ -80,7 +80,7 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 - You touch it and it behaves the same: free, its old tests as they were.
 - A new line has to change it: the line says `Changes: <feature>, was …, is …`, and they agree to it with
   the iteration. The same change rewrites its page, and its old test.
-- A feature goes: a line says so with the reason, and the same change deletes its page. A reason worth keeping is a note.
+- A feature goes: a line says `Changes: <feature>, taken out, because …`, and the same change deletes its page. A reason worth keeping is a note.
 - Found only while building: small, needed for an agreed line, and nobody loses anything: do it, and say was /
   is. It takes something away, touches saved data or money, or could sensibly go two ways: ask once.
 - An old test fails and no line names it: the new change is wrong, not the test.
@@ -94,7 +94,7 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 3. Repair. Lost data, a leak, wrong money or a wrong answer without a word always holds it up. Every other fault is
    repaired or put under `next`; none stays undecided.
 4. **They try it and accept it.** "Close it" starts all this and accepts nothing: they first hear what was found, and what
-   they can try. Then each ticked line becomes a page in `features/`, with
+   they can try. Then each ticked line becomes a page in `features/`, but for one that says `Changes:`, whose page is right already, with
    a line for the iteration in `iterations.md`, and `next` is a draft until they say that it starts.
 5. **It goes out,** under its number, which stands where the product keeps it; then its line in `iterations.md` says
    `out as`, and `Opens:` where this very version can still be opened later, if it can. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.

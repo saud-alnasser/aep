@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ask, inMain, isMain, project } from '../lib/git.mjs';
 import { named } from '../lib/check.mjs';
-import { all as lines, inWords, outside } from '../lib/finish.mjs';
+import { all as lines, early, inWords, outside } from '../lib/finish.mjs';
 import { fives } from '../lib/look.mjs';
 import { newer } from '../lib/newer.mjs';
 import { due } from '../lib/pages.mjs';
@@ -41,6 +41,8 @@ function rules(root) {
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
   for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`: open only those you touch. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
+  const old = early(path.join(root, '.aep'));
+  if (old) said.push(`In .aep/ ${old}.`);
   const text = loaded(root) ? '' : read(path.join(root, '.aep/rules.md'));
   if (text) said.push(`The rules of this project, from .aep/rules.md:\n\n${text}`);
   const all = said.join('\n\n');

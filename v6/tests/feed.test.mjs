@@ -93,3 +93,56 @@ test('each page of the Board is put up once, and a chat hears when one is missin
   feed('page'); feed('page', 'shop');
   assert.doesNotMatch(hears(), /Board/, 'a release that left the page as it was asks for nothing');
 });
+
+/** away.js as the page runs it, with Claude, the clock and the reader played. */
+async function sender() {
+  let clock = now;
+  const beats = []; const wrote = []; const child = { stdout: {}, stderr: {} }; let heard; const told = [];
+  const on = (its) => (what, then) => { its[what] = then; };
+  const its = { on: on(child), stdout: { on: on(child.stdout) }, stderr: { on: on(child.stderr) } };
+  const element = () => ({ setAttribute() {}, append() {}, before() {}, replaceChildren() {}, options: [], hidden: false });
+  const waits = [];
+  const play = {
+    make: element, clock: String, take() {}, document: { querySelector: element, head: element() }, location: { hash: '' }, localStorage: { getItem: () => null }, addEventListener() {}, Option: Object,
+    setInterval: (then, every) => { if (every === 60_000) beats.push(then); }, setTimeout: (then, after) => { waits.push([then, after]); return waits.length; }, clearTimeout: (one) => { if (one) waits[one - 1] = null; },
+    Date: class extends Date { static now() { return clock; } }, crypto: { randomUUID: () => 'one' },
+    claude: { use: async (what) => ({ db: { collection: () => ({ onSnapshot() {} }), doc: (name) => ({ set: async (one) => { wrote.push({ name, ...one }); }, delete: async () => {} }) }, desktop: { permissions: { state: async () => 'granted' }, childProcess: { spawn: () => its } }, embed: { input: () => ({}), onInput: (then) => { heard = then; }, emit: (one) => told.push(one) } })[what] },
+  };
+  const code = `let door = null;\n${fs.readFileSync(path.join(HERE, 'lib/board/join.js'), 'utf8')}\n${fs.readFileSync(path.join(HERE, 'lib/board/away.js'), 'utf8')}\nreturn { door: () => door };`;
+  const page = new Function(...Object.keys(play), code)(...Object.values(play));
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await null; await new Promise((done) => { setImmediate(done); }); };
+  await settle();
+  return { ...page, wrote, waits, told, heard: (one) => heard(one), says: async (one) => { child.stdout.data(`${JSON.stringify(one)}\n`); await settle(); }, stops: async () => { child.exit(); await settle(); }, later: async (ms) => { clock += ms; beats.forEach((one) => one()); await settle(); } };
+}
+const state = { id: 'shop', iterations: [{ name: 'i2', cards: [card('mail', 'work', { now: 1 })] }], loose: [] };
+
+test('a board whose reader has stopped, or whose folder is gone, grows old and is not said to be fresh', async () => {
+  const its = await sender();
+  const last = () => its.wrote.at(-1).at - now;
+  await its.says({ name: 'shop', place: 'tower', state });
+  await its.later(60_000);
+  assert.equal(last(), 60_000, 'it is read: it is fresh');
+  await its.says({ name: 'shop', place: 'tower', trouble: 'Its folder is not there.' });
+  await its.later(60_000);
+  assert.equal(last(), 0, 'as old as the last look that saw it');
+  await its.says({ name: 'shop', place: 'tower', state });
+  await its.stops();
+  const count = its.wrote.length;
+  await its.later(3_600_000);
+  assert.equal(its.wrote.length, count);
+});
+
+test('what the person said goes once: without a word from the small page it stays, with one it waits for the press', async () => {
+  const its = await sender();
+  let end;
+  its.door().send('yes').then((ok) => { end = ok; });
+  assert.equal(its.told[0].say, 'yes');
+  its.heard({ heard: 'one' });
+  assert.ok(!its.waits.some((one) => one?.[1] === 15_000), 'it is there: no more hurry');
+  await null; assert.equal(end, undefined);
+  its.heard({ heard: 'one', ok: true });
+  await null; await null; assert.equal(end, true);
+  its.door().send('no').then((ok) => { end = ok; });
+  its.waits.findLast((one) => one?.[1] === 15_000)[0]();
+  await null; await null; assert.equal(end, false);
+});

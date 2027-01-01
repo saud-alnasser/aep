@@ -17,13 +17,15 @@
   let drawn = '';
   let later;
   const last = { get: () => { try { return localStorage.getItem('board project'); } catch { return null; } }, set: (name) => { try { localStorage.setItem('board project', name); } catch { /* kept nowhere */ } } };
-  let name = decodeURIComponent(location.hash.slice(1)) || last.get();
+  // A project's own page names it, and then no other one is ever shown in its place.
+  let fixed = decodeURIComponent(location.hash.slice(1));
+  let name = fixed || last.get();
 
   function show() {
     const names = [...boards.keys()].sort();
-    if (!boards.has(name)) name = names[0];
+    if (!boards.has(name) && !fixed) name = names[0];
     if (names.join() !== [...pick.options].map((one) => one.value).join()) pick.replaceChildren(...names.map((one) => new Option(one, one)));
-    pick.hidden = names.length < 2;
+    pick.hidden = Boolean(fixed) || names.length < 2;
     if (name) pick.value = name;
     const rows = boards.get(name) ?? [];
     const state = join(rows);
@@ -32,18 +34,19 @@
     if (text && drawn !== text) { drawn = text; try { take(state); } catch { problem ||= 'This board could not be read.'; } }
     const at = Math.max(0, ...rows.map((one) => one.at));
     const late = rows.length && Date.now() - at > QUIET;
-    line.textContent = problem || rows.find((one) => one.trouble)?.trouble || (late ? `Last heard from ${rows.map((one) => one.place).join(', ')} ${clock(at)}` : got && !rows.length ? 'Nothing has been sent yet. It starts in the app on your computer.' : '');
+    line.textContent = problem || rows.find((one) => one.trouble)?.trouble || (late ? `Last heard from ${rows.map((one) => one.place).join(', ')} ${clock(at)}` : got && !rows.length ? (boards.size ? `${name} has no board yet. It comes once AEP works in that project on your computer.` : 'Your computer has sent nothing yet. Open “Boards” in the Claude app there and press “Send my boards”.') : state && !state.iterations.length ? 'No iteration is agreed yet. Its lines show here once you say yes to them.' : '');
     bar.hidden = pick.hidden && press.hidden && !line.textContent;
   }
   pick.onchange = () => { name = pick.value; last.set(name); show(); };
   setInterval(show, 20_000);
-  addEventListener('hashchange', () => { name = decodeURIComponent(location.hash.slice(1)) || name; show(); });
+  addEventListener('hashchange', () => { fixed = decodeURIComponent(location.hash.slice(1)); name = fixed || name; show(); });
   // Shown inside a project's own small page, that one brings what they said into the project's chat. By itself this page can't.
   const embed = await claude.use('embed');
   const asked = new Map();
   if (embed?.onInput && embed.input()) {
-    embed.onInput((its) => { asked.get(its?.heard)?.(its?.ok === true); });
-    door = { listen: null, send: (text) => new Promise((done) => { const id = crypto.randomUUID(); const end = (ok) => { clearTimeout(wait); asked.delete(id); done(ok); }; const wait = setTimeout(() => end(false), 120_000); asked.set(id, end); embed.emit({ say: text, id }); }) };
+    embed.onInput((its) => { asked.get(its?.heard)?.(its?.ok); });
+    // It says at once that it has the text. Without that word it isn't there; with it, it may wait for a press, and nothing is sent twice.
+    door = { listen: null, send: (text) => new Promise((done) => { const id = crypto.randomUUID(); const wait = setTimeout(() => { asked.delete(id); done(false); }, 15_000); asked.set(id, (ok) => { clearTimeout(wait); if (typeof ok === 'boolean') { asked.delete(id); done(ok); } }); embed.emit({ say: text, id }); }) };
   }
   if (!db) { problem = 'Sign in to Claude to see your board.'; show(); return; }
   const slow = setTimeout(() => { problem = 'Claude does not answer yet.'; show(); }, 10_000);
@@ -79,7 +82,7 @@
     while (next.has(key)) {
       const one = next.get(key); next.delete(key);
       try {
-        if (one.gone) { await db.doc(`boards/${key}`).delete(); sent.delete(key); } else { const its = { ...one, at: Date.now() }; await db.doc(`boards/${key}`).set(its); sent.set(key, one); }
+        if (one.gone) { await db.doc(`boards/${key}`).delete(); sent.delete(key); } else { const its = { at: Date.now(), ...one }; await db.doc(`boards/${key}`).set(its); sent.set(key, one); }
         if (problem) { problem = ''; show(); }
       } catch (error) {
         problem = `Could not send just now: ${error.message}`; show();
@@ -90,19 +93,23 @@
     busy.delete(key);
   }
   const put = (key, one) => { next.set(key, one); send(key); };
-  setInterval(() => { for (const [key, one] of sent) if (!next.has(key)) put(key, one); }, BEAT);
+  // Only what is really being read is said to be so: without the reader, or in trouble, a board grows old as it is.
+  let reads = false;
+  setInterval(() => { if (reads) for (const [key, one] of sent) if (!next.has(key) && !one.trouble) put(key, one); }, BEAT);
+  const known = new Map(); // when each board was last read whole
   function start() {
     press.hidden = true; show();
     let rest = '';
     let wrong = '';
     const its = desktop.childProcess.spawn('node', ['feed.mjs'], { cwd: '~/.aep/six/lib' });
+    reads = true;
     its.stdout.on('data', (part) => {
       const rows = (rest + part).split('\n'); rest = rows.pop();
-      for (const row of rows) { let one; try { one = JSON.parse(row); } catch { continue; } const key = `${one.name}--${one.place}`; const its = { project: one.name, place: one.place }; put(key, one.gone ? { gone: true } : one.state ? { ...its, main: one.main, text: JSON.stringify(one.state) } : { ...sent.get(key), ...its, trouble: one.trouble }); }
+      for (const row of rows) { let one; try { one = JSON.parse(row); } catch { continue; } const key = `${one.name}--${one.place}`; const its = { project: one.name, place: one.place }; if (one.state) known.set(key, Date.now()); put(key, one.gone ? { gone: true } : one.state ? { ...its, main: one.main, text: JSON.stringify(one.state) } : { ...sent.get(key), ...its, trouble: one.trouble, at: known.get(key) ?? 0 }); }
     });
     its.stderr.on('data', (part) => { wrong = (wrong + part).slice(-300); });
     let over = false;
-    const end = (why) => { if (over) return; over = true; problem = why; press.textContent = 'Start again'; press.hidden = false; press.onclick = () => { problem = ''; start(); }; show(); };
+    const end = (why) => { if (over) return; over = true; reads = false; problem = why; press.textContent = 'Start again'; press.hidden = false; press.onclick = () => { problem = ''; start(); }; show(); };
     its.on('error', (error) => end(/^EPERM/.test(error.message) ? 'This app may not read your projects yet.' : `It did not start: ${error.message}`));
     its.on('exit', () => end(`It stopped. ${wrong}`));
   }

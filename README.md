@@ -57,7 +57,8 @@ Plain text, and you can read and change every line.
   rules.md               its own rules
   project.md             how far along it is, its goals, its check
   finish.md              what this iteration must do, and what comes later
-  features.md            what it already does, and how that was shown
+  features/              a page for each thing it already does, and how that was shown
+  iterations.md          a line for each accepted iteration, and the version it went out as
   jobs/                  a page for each larger job: goal, limits, proof, decisions, what is next
   notes/                 what the next agent would have to find out again
   scratch/  worktrees/   tries and work folders; gone when the job is in main
