@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The folder `v6/` is gone. AEP 6.3.0 and older looked there for news and hear of no new release any more: in the folder AEP was put in
+  from, `git pull`, then `node setup.mjs`.
+
 ## 6.3.2
 
 - **The board shows the stage of the version you look at,** as a badge beside the project's name: pre-alpha, alpha, beta or production. Green

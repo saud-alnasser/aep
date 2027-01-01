@@ -161,9 +161,7 @@ test('an update from 6.3.0 takes its hooks along, and a chat that is open keeps 
   const at = make({ files: { 'draft.md': 'theirs\n' } });
   const settings = path.join(at.env.CLAUDE_CONFIG_DIR, 'settings.json');
   const six = path.join(at.env.AEP_HOME, 'six').replaceAll('\\', '/');
-  // The line that 6.3.0 tells them to run, and the address where it looks for news.
-  assert.match(at.run('v6/setup.mjs').out, /Put in place/);
-  assert.equal(fs.readFileSync(path.join(HERE, 'v6/version.txt'), 'utf8'), fs.readFileSync(path.join(HERE, 'version.txt'), 'utf8'));
+  assert.match(at.run('setup.mjs').out, /Put in place/);
   const now = fs.readFileSync(settings, 'utf8');
   fs.writeFileSync(settings, now.replaceAll(`${six}/claude/hooks/`, `${six}/hooks/`));
   assert.match(at.run('setup.mjs').out, /1 files/);
