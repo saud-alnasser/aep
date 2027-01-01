@@ -46,7 +46,7 @@ and an old spec taken apart; all kept right. Not tried: real people, a product o
 **The Board** (`board.mjs`, `lib/board.mjs`, the page in `lib/board/`, `hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from
 the finish line, the jobs' pages, Git's own files, the last checks and the chats' records; no model takes part, and it writes nothing into the
 project. Two things stand in no file, which chats are open and which helpers began and ended, so a hook notes a line for each under
-`~/.aep/state/board/`, only where there is a finish line, and after Claude has gone on. It looks 2.5 times a second while a page is open, a little
+`~/.aep/state/board/`, only in a project that Git knows, and after Claude has gone on. It looks 2.5 times a second while a page is open, a little
 less often after a minute without a change, not at all with no page open, and ends 10 minutes after the last one closed.
 
 - What is done and which iteration is the current one come from main, also from what was fetched and isn't pulled yet. A line ticked only
@@ -63,6 +63,12 @@ less often after a minute without a change, not at all with no page open, and en
   The first press shows the command and its folder, and nothing starts before "Start it"; a changed command is asked again. What answers already
   is only opened. The app ends with the board and all it began, by its own process id; if the board itself is killed, the app may stay.
 - GitHub is asked only for how the pull requests on the board stand, with the person's own `gh`, and only while a page is open.
+- **In Claude** (`lib/feed.mjs`, `lib/pages.mjs`, `lib/board/away.js`, `join.js`) the same page is an artifact: one for all projects, and a small one in
+  each Claude project that shows its own, since a page can't tell where it was opened. A chat of the app puts each up once, empty, without a question,
+  and a release refreshes it at the same address. Data goes out only after the person allowed the reader on their computer, and nothing private.
+  What has no data yet says in one line what is missing. A reader that stopped lets its board grow old, never look busy.
+  *Tried with invented data: sending live, a second computer and the cloud not.*
+- **A project without AEP** has the same pages in `~/.aep/outside/`, read by the same programs, and its board from there. Nothing goes into it.
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
 and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of

@@ -1,8 +1,9 @@
 // What the board can't read from files: that a chat or a helper began, stopped or ended, one
-// line each in ~/.aep/state/board/. It runs beside the chat, says nothing to it, and only where a project has a finish line.
+// line each in ~/.aep/state/board/. It runs beside the chat, says nothing to it, and only in a project that Git knows.
 import fs from 'node:fs';
 import path from 'node:path';
-import { follow, hasLine, helperFile, known, noted, running, where } from '../lib/board.mjs';
+import { project } from '../lib/git.mjs';
+import { follow, helperFile, known, noted, running, where } from '../lib/board.mjs';
 
 const MOST = process.env.AEP_TEST_ROOT && Number(process.env.AEP_NOTES_MOST) || 1024 * 1024;
 const WHAT = { SessionStart: 'start', Stop: 'stop', SessionEnd: 'end', SubagentStart: 'helper', SubagentStop: 'helper-end' };
@@ -12,7 +13,7 @@ try {
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   const what = WHAT[input.hook_event_name];
   const { root, log } = where(input.cwd ?? '.');
-  if (what && input.session_id && input.transcript_path && hasLine(root)) {
+  if (what && input.session_id && input.transcript_path && project(root)) {
     const page = process.env.CLAUDE_CODE_BRIDGE_SESSION_ID;
     const now = running().get(input.session_id);
     const one = { at, what, id: input.session_id, file: input.transcript_path, name: now?.name, entry: now?.entry, page: now?.page };

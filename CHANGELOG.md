@@ -19,6 +19,10 @@
   leave behind, and uses no tokens. A card opens its chat. Its round button opens what waits for you, beside the board: pictures, a page,
   a text or a question with its options. You answer one after the other, also on a spot of a picture, and it goes as one message.
   It works by touch too. The play button opens your app, and starts it where you allowed the command it shows.
+- **The Board in Claude.** AEP brings it along: the first chat in a Claude project puts it there once, under +, Custom view, and a release
+  refreshes the same one. It is empty until you allow your computer to send. Only you can open it, and nothing private is on it.
+- **Projects without AEP** get the same pages and the same Board, and all of it stands in your own `~/.aep/outside/`. The others
+  see only work done their way.
 - **A project that is on its way** gets both pages, and old specs and plans go once what still holds in them has its place.
 
 ### Changed

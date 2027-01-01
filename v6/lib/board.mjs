@@ -27,7 +27,6 @@ export function where(from) {
 }
 /** The folders that may hold its finish line, the person's own part first, as in `finish.mjs`. */
 const homes = (root) => [...outside(root), path.join(root, '.aep')];
-export const hasLine = (root) => homes(root).some((one) => fs.existsSync(path.join(one, 'finish.md')));
 
 // What a chat and its helpers did, from Claude Code's own record of them.
 

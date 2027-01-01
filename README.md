@@ -39,6 +39,7 @@ first" goes to the top, and "how far are we?" is counted, never guessed. What wa
 Say "show me the board", and a page on your computer shows each line of it as a card: Next, Working, Checking, Done. The cards
 move by themselves as the work goes on, whichever work folder it is in. What waits for you opens beside them: pictures, a page, a
 question. You answer one after the other, and it goes to the chat as one message. Showing it uses no tokens. Its play button opens your app, and can start it once you allowed the command.
+In a Claude project it stands under +, Custom view, on your phone too, once you allowed your computer to send it.
 
 In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
 Every change that isn't small gets one look by an agent that didn't make it.
@@ -110,7 +111,7 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
   programs don't, and so neither do the stops, nor what comes back after a long chat is shortened.
 - Your wishes and notes stand on this computer alone. AEP makes no copy of them elsewhere.
 - The board knows who is at work only from chats of Claude Code on this computer. What it can't know surely it leaves out.
-  Your answers on it are copied for you to paste, since a page can't write into a chat of Claude Code.
+  Your answers there are copied for you to paste, since a page on your computer can't write into a chat. In a Claude project they go by themselves.
 - No program clears anything away. The agent removes a finished job's work folder with Git, after a look at what is only
   there.
 - A line that somebody changed on the private page is put right when your computer next sends something there, not at once.

@@ -451,11 +451,13 @@ test('a file in the middle of being written changes nothing', async () => {
   assert.deepEqual(seen.map(Boolean), [false, false, true]);
 });
 
-test('without a finish line: no note, and the open jobs', async () => {
+test('without a finish line: the open jobs, and the chats too; outside Git no note', async () => {
   const at = await shop();
   for (const one of ['finish.md', 'iterations.md', 'features']) fs.rmSync(path.join(at.root, '.aep', one), { recursive: true });
-  at.note('SessionStart', { source: 'startup' });
+  at.note('SessionStart', { source: 'startup', cwd: at.top });
   assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'state')));
+  at.note('SessionStart', { source: 'startup' });
+  assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'state/board')));
   at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
   const its = at.see();
   assert.deepEqual([its.name, its.iterations, its.loose[0].title], ['shop', [], 'A new door']);
