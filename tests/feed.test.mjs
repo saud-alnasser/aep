@@ -212,7 +212,7 @@ test('the page says how old it is, and what it shows before anything came', asyn
   assert.equal(its.drawn().iterations[0].cards[0].now, undefined, 'after two hours nothing looks as if it still ran');
   const fresh = Date.now();
   await its.heard([{ place: 'tower', at: fresh, main: 1, works: true, text }]);
-  assert.equal(its.line(), `As of at ${fresh}`);
+  assert.equal(its.line(), `From your computer, as of ${fresh}`);
   await its.heard([{ place: 'tower', at: fresh, text, broken: true }]);
   assert.match(its.line(), /could not be read/);
 });
