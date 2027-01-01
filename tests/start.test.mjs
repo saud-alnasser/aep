@@ -161,9 +161,7 @@ test('an update from 6.3.0 takes its hooks along, and a chat that is open keeps 
   const at = make({ files: { 'draft.md': 'theirs\n' } });
   const settings = path.join(at.env.CLAUDE_CONFIG_DIR, 'settings.json');
   const six = path.join(at.env.AEP_HOME, 'six').replaceAll('\\', '/');
-  // The line that 6.3.0 tells them to run, and the address where it looks for news.
-  assert.match(at.run('v6/setup.mjs').out, /Put in place/);
-  assert.equal(fs.readFileSync(path.join(HERE, 'v6/version.txt'), 'utf8'), fs.readFileSync(path.join(HERE, 'version.txt'), 'utf8'));
+  assert.match(at.run('setup.mjs').out, /Put in place/);
   const now = fs.readFileSync(settings, 'utf8');
   fs.writeFileSync(settings, now.replaceAll(`${six}/claude/hooks/`, `${six}/hooks/`));
   assert.match(at.run('setup.mjs').out, /1 files/);
@@ -225,6 +223,13 @@ test('at the end of a turn the page for chats is asked for, once', () => {
   assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'six/claude/chat/protocol.md')));
   fs.writeFileSync(path.join(state, 'page.json'), 'broken');
   assert.equal(at.end(), null);
+});
+
+test('each AEP that is out asks one address for news, and it never moves', () => {
+  // Installed copies can't be told of another place. So it lies in no folder, and whatever is moved around it needs no stand-in.
+  const [, name] = /'https:\/\/raw\.githubusercontent\.com\/saud-alnasser\/aep\/main\/([^']+)'/.exec(fs.readFileSync(path.join(HERE, 'lib/newer.mjs'), 'utf8'));
+  assert.equal(name, 'version.txt');
+  assert.match(fs.readFileSync(path.join(HERE, name), 'utf8'), /^\d+\.\d+\.\d+\n$/);
 });
 
 test('a newer AEP is told once a day, and only that', async () => {
