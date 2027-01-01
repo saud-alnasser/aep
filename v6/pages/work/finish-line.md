@@ -74,7 +74,8 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 2. Hold the product against the lists, as `<AEP>/forms/features.md` says.
 3. Repair. Lost data, a leak, wrong money or a wrong answer without a word always holds it up. Every other fault is
    repaired or put under `next`; none stays undecided.
-4. **They try it and accept it.** You never accept for them. Then the ticked lines move to `features.md` with
+4. **They try it and accept it.** "Close it" starts all this and accepts nothing: they first hear what was found, and what
+   they can try. Then the ticked lines move to `features.md` with
    the date, and `next` is a draft until they say that it starts.
 
 Between two versions a single wish is done as a job, and gets its line in `features.md` right away.
