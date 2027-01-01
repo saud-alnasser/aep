@@ -2,7 +2,7 @@
 // line each in ~/.aep/state/board/. It runs beside the chat, says nothing to it, and only where a project has a finish line.
 import fs from 'node:fs';
 import path from 'node:path';
-import { follow, hasLine, helperFile, noted, where } from '../lib/board.mjs';
+import { follow, hasLine, helperFile, noted, running, where } from '../lib/board.mjs';
 
 const MOST = process.env.AEP_TEST_ROOT && Number(process.env.AEP_NOTES_MOST) || 1024 * 1024;
 const WHAT = { SessionStart: 'start', Stop: 'stop', SessionEnd: 'end', SubagentStart: 'helper', SubagentStop: 'helper-end' };
@@ -14,7 +14,8 @@ try {
   const { root, log } = where(input.cwd ?? '.');
   if (what && input.session_id && input.transcript_path && hasLine(root)) {
     const page = process.env.CLAUDE_CODE_BRIDGE_SESSION_ID;
-    const one = { at, what, id: input.session_id, file: input.transcript_path };
+    const now = running().get(input.session_id);
+    const one = { at, what, id: input.session_id, file: input.transcript_path, name: now?.name, entry: now?.entry, page: now?.page };
     if (Number(process.env.CLAUDE_PID)) one.pid = Number(process.env.CLAUDE_PID);
     if (/^session_\w+$/.test(page ?? '')) one.page = `https://claude.ai/code/${page}`;
     if (what === 'start') one.source = input.source;

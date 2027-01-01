@@ -36,6 +36,7 @@ changed, or out with who decided it. Anything else was forgotten: put it back, o
 
 ## next
 
-- <the very next step; what waits for whom>
+- <the very next step; what waits for whom. Several steps are known: each a box, `- [ ]`, ticked once it is
+  done. The board's ring counts them>
 
 <When the job closes: wishes that hold on move to the rules or to the person's wishes.>
