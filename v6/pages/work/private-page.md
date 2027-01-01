@@ -1,5 +1,5 @@
 ---
-when: chats or cloud threads are to know the person's wishes and projects, or the private page for them is made, moved or doesn't open
+when: chats or cloud threads are to know the person's wishes and projects, or the Board is wanted in Claude or on the phone
 ---
 # The private page
 
@@ -24,3 +24,24 @@ project's rules and open jobs go onto Claude's servers.
    > `<address>`. Files it names are opened by their path. It doesn't open: say so in one
    > line. Always wait for my own yes, page or no page: what can't be undone, money, anything
    > sent to others or to someone else's project, keys and access.
+
+## The Board in Claude
+
+Seen with invented projects only.
+
+It is the page of `<AEP>/board.mjs`, for the phone, other computers and beside a project's chat. It puts what the board shows of every project
+in `~/.aep/projects.md` onto Claude's servers, on a page that only the person can open: made only after they said so, and what
+stands under `## private` stays here.
+
+1. Once for all projects, in a chat on this computer: `node "<AEP>/lib/feed.mjs" page` names a file. Publish it as a new artifact, private as
+   it starts, with a database that only its owner reads and writes (collection `boards`) and the desktop ability with full access; its
+   address goes to the last line of `~/.aep/projects.md`, `board: <address>`. Once a release changed the page, publish it there anew.
+2. The person opens it in the Claude app on the computer, presses "Install on this computer", and in the app that opens
+   "Send my boards from this computer". Claude asks whether it may read there: that yes is theirs alone. The app stays open, and it sends. After a
+   new version Claude asks again. Another computer that works on the projects does the same.
+3. Once for each project, in that project's own chat: `node "<AEP>/lib/feed.mjs" page <name> <address>` with its name from
+   `projects.md`. Publish the file as an artifact of that chat with the comments ability, and watch it. In the project's
+   view they pick this small page. What they answer on it comes into that chat as their comment, one prompt for all of it. No second
+   page for the same project: look through the chat's artifacts first.
+
+A computer that is off shows when it was last heard. A chat in the cloud has no board of its own: what it does shows once it is in main.
