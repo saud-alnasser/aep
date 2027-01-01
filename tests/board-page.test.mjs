@@ -174,8 +174,9 @@ test('the stage of the version that is looked at stands beside the name, never c
     await shows('beta', { name: 'Bakery shop for the whole neighbourhood and beyond' });
     assert.deepEqual(await its.run(`new Promise((done) => { hint($('stage'), 0); setTimeout(() => done([clipped(document.querySelector('h1')), clipped($('stage')) || $('stage').getBoundingClientRect().right > innerWidth, $('tip').offsetHeight]), 600); })`), [true, false, 40]);
     // It comes out: dashed until its number on the line turns green, and then with it.
-    await shows('beta', { iterations: [one(2, { stage: 'alpha' }), one(3, { stage: 'beta' }), one(4, { kind: 'now', out: undefined, stage: 'production' })], current: 'i4' });
-    const seen = await its.run(`new Promise((done) => { const all = []; const at = setInterval(() => { const now = [document.querySelector('#road .main .tag').className, $('stage').className, $('stage').textContent].join(); if (all.at(-1) !== now) all.push(now); }, 20); setTimeout(() => { clearInterval(at); done(all); }, 6500); })`);
+    const next = { id: 'x', name: 'Bakery shop', computer: 'here', current: 'i4', loose: [], iterations: [one(2, { stage: 'alpha' }), one(3, { stage: 'beta' }), one(4, { kind: 'now', out: undefined, stage: 'production' })] };
+    // Watched from the very moment it comes, on a slow computer too, and until the next one is shown.
+    const seen = await its.run(`new Promise((done) => { const all = []; const look = () => { const now = [document.querySelector('#road .main .tag').className, $('stage').className, $('stage').textContent].join(); if (all.at(-1) !== now) all.push(now); if (/Production$/.test(now) || Date.now() > end) { clearInterval(at); done(all); } }; const end = Date.now() + 30000; const at = setInterval(look, 20); take(${JSON.stringify(next)}); look(); })`);
     assert.deepEqual(seen, ['tag,tag,Beta', 'tag out settle,tag out settle,Beta', 'tag,tag,Production']);
     assert.deepEqual(its.errors, []);
   } finally { server.kill(); await its.end(); at.away(); }
