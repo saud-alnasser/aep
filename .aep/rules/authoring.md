@@ -7,7 +7,7 @@ use-when: "changing anything that AEP ships: pages, forms, programs, hooks, agen
 ## Every change moves its tests in the same pass
 
 `node --test "tests/*.test.mjs"`, or the one file for the part you work on. A change that adds a checkable claim without a
-test is untested by construction.
+test is untested by construction. What people get changes: its page in `.aep/features/` changes with it.
 
 ## Confirm a new guard would fire
 
@@ -17,7 +17,7 @@ the subject on purpose, and watch it fail by name.
 
 ## Shipped text cites only what resolves where it is read
 
-It is read in whatever repository AEP works in, so it names only what exists there. `specs.md` or this repository's
+It is read in whatever repository AEP works in, so it names only what exists there. This repository's
 own files do not resolve elsewhere. Where a citation carried a reason, state the
 reason instead.
 
@@ -41,7 +41,8 @@ for every word, so cut before you add.
 
 ## Where a new file stands
 
-What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`. The list of pages in
+What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`; only the programs that
+its hooks call stay in `lib/`, since they share their parts with the rest. The list of pages in
 `pages/aep.md` is written by `node tools/index.mjs --write`. `look/<hash>.css` is linked by pages that people already have,
 so it is never changed or removed.
 
