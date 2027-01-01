@@ -114,9 +114,11 @@ test('a feature that would be lost without a word is named with the check, and s
 
 test('a proof stands or falls by the files it names, also inside a command, and by nothing else', async () => {
   const { lacks } = await import('../lib/finish.mjs');
-  const at = make({ files: { 'test/pay.mjs': '' } });
+  const at = make({ files: { 'test/pay.mjs': '', 'web/src/cart.test.ts': '' } });
   const of = (proof) => lacks(`Pay. i1. Shown: ${proof}`, at.root);
   for (const one of ['`v1.2.1`', 'opened `shop.example.com`', '`shop.example.com/day.html`', '`node test/pay.mjs "a file.mjs"`', '`test/pay.mjs "both tills"`, and tried']) assert.equal(of(one), null, one);
+  for (const one of ['`cd web && npx vitest src/cart.test.ts`', '`npm --prefix web test -- src/cart.test.ts`', '`pnpm --filter shop-web test src/cart.test.ts`']) assert.equal(of(one), null, one);
+  assert.equal(of('`cd web && npx vitest src/gone.test.ts`'), 'src/gone.test.ts is gone');
   assert.equal(of('`node test/gone.mjs`'), 'test/gone.mjs is gone');
   assert.equal(of('`gone.test.ts`'), 'gone.test.ts is gone');
 });

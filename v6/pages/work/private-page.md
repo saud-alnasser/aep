@@ -40,7 +40,7 @@ before the person allows it in step 2, and what stands under `## private` never 
 2. The person opens it in the Claude app on the computer, presses "Install on this computer", and in the app that opens
    "Send my boards from this computer". Claude asks whether it may read there: that yes is theirs alone. The app stays open, and it sends. After a
    new version Claude asks again. Another computer that works on the projects does the same.
-3. Once for each project that has a Claude project, in a thread of it on this computer: its line stands in `~/.aep/projects.md`, or you add it; `feed.mjs page <name>`, publish
+3. Once for each project that has a Claude project, in a thread of it on this computer: its line stands in `~/.aep/projects.md`, or you add it, of someone else's project only after their yes; `feed.mjs page <name>`, publish
    the file as an artifact "Board" with the comments ability, then `feed.mjs up <address> <name>`. It stands in that project's list now. Tell the project's chat
    its address: it watches it, so that what they answer on the Board arrives there as their comment, one prompt for all of it. Tell the person once:
    "+ beside the chat, Custom view, Board". They don't want one: `feed.mjs up none <name>`, and without a name for none at all.

@@ -54,6 +54,9 @@ test('only what changed is sent, without what is private or opens on this comput
   at.put({ '.aep/finish.md': '# Shop: iteration 1, a till\n\n## must\n\n- [ ] Pay by card\n- [ ] A receipt\n' });
   assert.deepEqual(next(), {}, 'a file is read once it lies still');
   assert.match(JSON.stringify(next().shop?.state ?? ''), /A receipt/);
+  at.put({ 'a.png': 'x', '.aep/jobs/1-till.md': '# The till\n\n## goal\n\n- serves: Pay by card\n- needs you: look at a.png\n' });
+  next(); const asks = next().shop.state.iterations[0].cards[0];
+  assert.deepEqual([asks.look, asks.asks?.[0].text, asks.files], ['ask', 'look at a.png', undefined], 'a picture on this computer can only be asked about');
   fs.writeFileSync(list, '');
   assert.ok(next().shop.gone);
 });
@@ -86,7 +89,12 @@ test('each page of the Board is put up once, and a chat hears when one is missin
   assert.match(hears(), /no page of the Board in Claude yet/);
   assert.match(fs.readFileSync(feed('page', 'shop').out.trim(), 'utf8'), /artifact\/abc#shop/);
   assert.equal(feed('page', 'other').code, 1);
+  at.env.CLAUDE_CODE_SESSION_ID = 'two';
+  assert.match(feed('page', 'shop').err, /Another chat/, 'two that start together make one page');
   feed('up', 'https://claude.ai/artifact/def', 'shop');
+  // In a work folder it is the same project.
+  at.git('worktree', 'add', '-q', '-b', 'calm', '.claude/worktrees/calm');
+  assert.doesNotMatch(at.start('job', { source: 'startup', cwd: path.join(at.root, '.claude/worktrees/calm') }), /Board/);
   assert.doesNotMatch(hears(), /Board/);
   assert.match(feed('page', 'shop').out, /artifact\/def holds this already/);
   const notes = path.join(at.env.AEP_HOME, 'state/board/pages.json');
@@ -97,6 +105,8 @@ test('each page of the Board is put up once, and a chat hears when one is missin
   assert.doesNotMatch(hears(), /Board/, 'a release that left the page as it was asks for nothing');
   fs.writeFileSync(path.join(at.env.AEP_HOME, 'projects.md'), ''); fs.writeFileSync(notes, '{}');
   assert.match(hears(), /no page of the Board/, 'a project that stands in no list has one too');
+  at.git('remote', 'set-url', 'origin', 'https://github.com/bob/bakery.git');
+  assert.match(hears(), /ask the person once/, 'of somebody else\'s it is a question');
   feed('up', 'none');
   assert.doesNotMatch(hears(), /Board/, 'they want none');
 });

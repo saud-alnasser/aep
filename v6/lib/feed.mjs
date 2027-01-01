@@ -10,13 +10,16 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { board, page as whole } from './board.mjs';
 import { project } from './git.mjs';
-import { known, mark, projects, put } from './pages.mjs';
+import { claim, known, mark, projects, put } from './pages.mjs';
 import { home } from './places.mjs';
 import { open } from './shelf.mjs';
 
 const read = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-/** What only this computer can open can't be tried elsewhere: a file, or an address that answers here alone. */
-const away = ({ tries, ...one }) => (/^https:\/\/(?!localhost\b|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)/i.test(tries?.url ?? '') ? { ...one, tries: tries.url } : one);
+/** What only this computer can open can't be tried elsewhere: a file, or an address that answers here alone. What it asks for stays, to be answered in words. */
+const away = ({ tries, files, look, wants, ...one }) => {
+  const url = /^https:\/\/(?!localhost\b|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)/i.test(tries?.url ?? '') ? { tries: tries.url } : {};
+  return files || (look === 'app' && !url.tries) ? { ...one, look: 'ask', asks: [{ text: wants ?? '', options: [] }] } : { ...one, ...url, ...(look ? { look } : {}), ...(wants ? { wants } : {}) };
+};
 
 const place = os.hostname().replace(/[^\w-]+/g, '-').slice(0, 40) || 'computer';
 /** When this computer's main last moved: of several computers the one that saw it last says what is done. */
@@ -113,8 +116,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (what === 'page' || what === 'up') {
     const [name = ''] = what === 'up' ? more.slice(1) : more;
     const address = what === 'up' ? more[0] : known()['']?.address;
-    const wrong = name && address !== 'none' && !projects().some(([one]) => one === name) ? `${name} is no project in ~/.aep/projects.md: write its line there first.` : what === 'up' && !/^(none|https:\/\/claude\.ai\/artifact\/[\w-]+)$/.test(address ?? '') ? 'Use: feed.mjs up <https://claude.ai/artifact/...> [<project>]' : name && !known()[''] && what === 'page' ? 'The page for all projects comes first: feed.mjs page' : '';
+    const wrong = name && address !== 'none' && !projects().some(([one]) => one === name) ? `${name} is no project in ~/.aep/projects.md: write its line there first.` : what === 'up' && !/^(none|https:\/\/claude\.ai\/(?:[\w-]+\/)*artifacts?\/[\w-]+)$/.test(address ?? '') ? 'Use: feed.mjs up <https://claude.ai/artifact/...> [<project>]' : name && !known()['']?.address && what === 'page' ? 'The page for all projects comes first: feed.mjs page' : '';
     if (wrong) { console.error(wrong); process.exit(1); }
+    if (what === 'page' && !claim(name)) { console.error('Another chat is just making it: leave it to that one.'); process.exit(1); }
     const text = name ? small(name, known()['']?.address) : page();
     if (what === 'up') { put(name, address, text); console.log('noted'); } else {
       const old = known()[name];
@@ -122,7 +126,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         const file = path.join(home(), 'state', 'board', name, 'index.html');
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, text);
-        console.log(`${file.replaceAll('\\', '/')}${old ? `\nA new version of ${old.address}` : ''}`);
+        console.log(`${file.replaceAll('\\', '/')}${old?.address ? `\nA new version of ${old.address}` : ''}`);
       }
     }
   } else {

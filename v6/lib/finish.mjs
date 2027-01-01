@@ -73,7 +73,10 @@ export function lacks(line, root) {
   // Each name of a file in it, also inside a command. An address, a version or a tag is none.
   const words = [...shown.matchAll(/`([^`]+)`/g)].flatMap(([, one]) => one.replace(/"[^"]*"|'[^']*'/g, ' ').split(/\s+/)).map((one) => one.split(/[:#]/)[0]).filter(Boolean);
   const isFile = (one) => /^[\w@.()[\]/\\-]+\.[a-z]\w*$/i.test(one) && (/[/\\]/.test(one) ? !/^[\w-]+(\.[\w-]+)+[/\\]/.test(one) : /\.([cm]?[jt]sx?|py|rs|go|java|kts?|rb|php|cs|fs|swift|dart|lua|exs?|scala|sh|ps1|bats|sql|html?|md|ya?ml|json|toml|png|jpe?g|gif|webp|svg|mp4|pdf|txt)$/i.test(one));
-  const gone = words.find((one) => isFile(one) && !fs.existsSync(path.join(root, one)));
+  // A command can run in a folder that it names, `cd web && …`, or in one that only its tool knows, `--filter web`: that one isn't judged.
+  const moved = [...shown.matchAll(/(?<![\w-])(?:cd|--prefix|--filter|-F|-C|--cwd|--dir|-w|--workspace|--project|--manifest-path|--package|-p)[\s=]+["']?([^\s"'`;&]+)/g)].map(([, one]) => one);
+  const isFolder = (one) => fs.statSync(path.join(root, one), { throwIfNoEntry: false })?.isDirectory();
+  const gone = words.find((one) => isFile(one) && !['', ...moved.filter(isFolder)].some((base) => fs.existsSync(path.join(root, base, one))) && moved.every(isFolder));
   return gone ? `${gone} is gone` : null;
 }
 /** A line's few words in bold and the sentence after them; one without bold is all title. */

@@ -652,7 +652,7 @@ export function board(from, clean = (text) => text) {
     const extra = [...threads].filter(([, one]) => one.known && one.jobs.every(beside)).sort(([, a], [, b]) => b.at - a.at);
     const loose = extra.map(([id, one]) => {
       return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, thread: one.state, ...facts(one.jobs), ...one.jobs.find((job) => job.open && job.needs)?.sees, ...calls(one), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew: one.who.map(face) } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
-    }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
+    }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || one.needs || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
       id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...one.sees } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: one.crew } : {}),
     })));
     return {
