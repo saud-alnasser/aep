@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { deletes, expand, nameOf, posix } from './commands.mjs';
 import { ask, isMain, project } from './git.mjs';
-import { home, isOld, kept, movesIn, place, THEIRS } from './places.mjs';
+import { home, isOld, isWork, kept, movesIn, place, THEIRS, WORK } from './places.mjs';
 import { onlyReads } from './quick.mjs';
 import { key, made as doneIn } from './record.mjs';
 
@@ -77,7 +77,7 @@ const aside = (files, whose = THEIRS) => {
   return `keep it instead: mkdir -p "${to}" && mv ${quoted(files)} "${to}/"`;
 };
 /** What an agent settles by itself: work that is saved nowhere, in a work folder. */
-const save = (files, how) => ({ kind: 'save', what: `${how} ${list(files)}, which is saved nowhere else`, ask: '', way: `Still needed: commit it on its branch first. Otherwise ${files.length > 12 ? 'set those files aside in ~/.aep/held/ first' : aside(files, 'work-').replace('keep it instead', 'set it aside first')}` });
+const save = (files, how) => ({ kind: 'save', what: `${how} ${list(files)}, which is saved nowhere else`, ask: '', way: `Still needed: commit it on its branch first. Otherwise ${files.length > 12 ? 'set those files aside in ~/.aep/held/ first' : aside(files, WORK).replace('keep it instead', 'set it aside first')}` });
 /** What of these an agent may clear by itself, what it has to save or put back first, and the rest. */
 function sorted(files, how) {
   const all = files.map((file) => ({ file, in: place(file) }));
@@ -272,6 +272,9 @@ export function lost(one, call, { record, powershell, skip, stashed, fetched, go
   // What would be asked about where it lies doesn't come in under a name that lets it go.
   const from = into ? [...into.from.filter((file) => place(file)).flatMap(kept).filter((file) => !isOld(file)), ...goesFrom(into.from.filter((file) => !place(file)), did, '').flatMap((its) => its.files)] : [];
   if (from.length) return { kind: 'save', what: `this would move ${list(from)} into a place that agents clear, and nothing else has ${from.length > 1 ? 'them' : 'it'}`, ask: '', way: `Copy it in and leave the original where it is. It has to move: ${aside(from).replace('keep it instead: ', '')}` };
+  // Unsaved work leaves its work folder only under a name that says so.
+  const work = into && place(into.into) !== 'worktrees' && !isWork(into.into) ? goesFrom(into.from.filter((file) => place(file) === 'worktrees'), did, '').flatMap((its) => its.files) : [];
+  if (work.length) return save(work, 'this would move');
   const names = deletes(one, { powershell }) ?? [];
   const blind = names.filter((file) => UNREAD.test(file) || (one.fed && file.includes('{}')) || (one.astray && !path.isAbsolute(file))).join(', ');
   // Among an agent's own things it is no question either, only a path to write out.

@@ -56,6 +56,9 @@ test('work in a work folder that is saved nowhere: first saved, and nobody is as
   passes(at, `git worktree remove ${job}`);
   at.put({ [`${job}/new.mjs`]: 'x', [`${job}/src/total.mjs`]: 'x' });
   first(at, /saved nowhere else[\s\S]*commit/i, `git worktree remove ${job}`, `git worktree remove --force ${job}`, `rm -rf ${job}`, `rm ${job}/new.mjs`, `echo 1 > ${job}/new.mjs`, `git -C ${job} checkout -- .`, `git -C ${job} reset --hard`, `git -C ${job} clean -fd`);
+  // Out of its folder it goes only under a name that says so to a later chat.
+  first(at, /would move[\s\S]*saved nowhere else[\s\S]*held\/work-/, `mv ${job} ${at.held}/job`, `mv ${job}/new.mjs ${at.held}/`, `mv ${job}/new.mjs .aep/scratch/`);
+  passes(at, `mv ${job}/new.mjs ${job}/newer.mjs`);
   // The way it names is enough, and what was set aside from there may go.
   const way = /set it aside first: (mkdir .*?)\. Ask nobody/.exec(at.wall(`rm ${job}/new.mjs`))[1];
   at.chat.ran(way);
@@ -75,11 +78,13 @@ test('an original comes in as a copy, or under a name that every later chat know
   at.git('worktree', 'add', '-q', '-b', 'job', path.join(at.root, '.aep/worktrees/job'));
   const back = /would move [\s\S]*(thesis|private|new\.md|notes)[\s\S]*Copy it in[\s\S]*held\/theirs-/;
   first(at, back, `mv private/thesis.pdf ${H}/`, `mv private/thesis.pdf ${H}/x/other.bin`, `mv private ${H}/p`, `mv private/* ${H}`, `mv private/{thesis,b}.pdf ${H}/`, `mv -t ${H} private/thesis.pdf`, `mv -t${H} private/thesis.pdf`, `mv --target-directory=${H} private/thesis.pdf`, `d=${H}; mv private/thesis.pdf "$d"`, `for f in private/*.pdf; do mv "$f" ${H}/; done`, `cd private && mv thesis.pdf ${H}/`, `bash -c "mv private/thesis.pdf ${H}/"`, `mkdir -p ${H}/n && mv private/thesis.pdf ${H}/n && rm -rf ${H}/n`,
-    `find private -name "*.pdf" -exec mv {} ${H}/ \\;`, `rsync -a --remove-source-files private/ ${H}/p/`, 'mv private/thesis.pdf .aep/scratch/', 'mv docs/new.md .aep/worktrees/job/docs/', `mv ~/.aep/notes ${H}/`);
+    `find private -name "*.pdf" -exec mv {} ${H}/ \\;`, `rsync -a --remove-source-files private/ ${H}/p/`, 'mv private/thesis.pdf .aep/scratch/', 'mv docs/new.md .aep/worktrees/job/docs/', `mv ~/.aep/notes ${H}/`,
+    'mv private/thesis.pdf "$HOME/.aep/held/x/"', 'mv private/thesis.pdf ${HOME}/.aep/held/x/', 'mv private/thesis.pdf "$AEP_HOME/held/x/"', 'd=$(date +%Y%m%d)-x; mkdir -p ~/.aep/held/$d && mv private/thesis.pdf ~/.aep/held/$d/', 'mv private/thesis.pdf ~/.aep/held/$(date +%Y%m%d)-x/');
   first(at, /can't be read here[\s\S]*Write out what it moves/, `ls private/*.pdf | xargs -I{} mv {} ${H}/`, `ls private/*.pdf | xargs mv -t ${H}`, `mv "$(ls private/thesis.pdf)" ${H}/`, `cat list | while read f; do mv "$f" ${H}/; done`);
-  for (const line of [`Move-Item -LiteralPath private/thesis.pdf -Destination ${H}`, `$d="${H}"; Move-Item private/thesis.pdf $d`, `$d = "${H}"; Move-Item -Path private/thesis.pdf -Destination $d`, `Get-ChildItem private | Move-Item -Destination ${H}`, `robocopy private ${H}/p /E /MOVE`]) assert.match(shell(at, line) ?? `passed: ${line}`, /Ask nobody/);
+  for (const line of [`Move-Item -LiteralPath private/thesis.pdf -Destination ${H}`, `$d="${H}"; Move-Item private/thesis.pdf $d`, `$d = "${H}"; Move-Item -Path private/thesis.pdf -Destination $d`, `Get-ChildItem private | Move-Item -Destination ${H}`, `robocopy private ${H}/p /E /MOVE`, 'Move-Item private/thesis.pdf "$env:USERPROFILE/.aep/held/$(Get-Date -Format yyyyMMdd)-x/"']) assert.match(shell(at, line) ?? `passed: ${line}`, /Ask nobody/);
   // A copy, what is an agent's own, what Git has, and what goes elsewhere.
-  passes(at, `cp private/thesis.pdf ${H}/copy.pdf`, `mv dist ${H}/dist`, `mv .aep/scratch/a.txt ${H}/`, `mv .aep/worktrees/job ${H}/job`, `mv ${H}/x .aep/scratch/x`, `mv docs/a.md ${H}/`, 'mv private/thesis.pdf docs/', `find .aep/scratch -name "*.txt" -exec mv {} ${H}/ \\;`);
+  passes(at, `cp private/thesis.pdf ${H}/copy.pdf`, `mv dist ${H}/dist`, `mv .aep/scratch/a.txt ${H}/`, `mv .aep/worktrees/job ${H}/job`, `mv ${H}/x .aep/scratch/x`, `mv docs/a.md ${H}/`, 'mv private/thesis.pdf docs/', `find .aep/scratch -name "*.txt" -exec mv {} ${H}/ \\;`, 'mv private/thesis.pdf ~/.aep/held/theirs-$(date +%Y%m%d)/', 'mv private/thesis.pdf "$SOMEWHERE/docs/"', 'mv "$TMPDIR/p.png" .aep/scratch/', 'ls .aep/scratch/*.txt | xargs -I{} mv {} .aep/scratch/p/', 'cd .aep/worktrees/job && ls src/*.mjs | xargs -I{} mv {} lib/', 'cd .aep/worktrees/job && git ls-files src | while read f; do mv "$f" lib/; done', 'cd .aep/worktrees/job && mv src/total.mjs src/sum.mjs', 'mv private/thesis.pdf private/c.pdf');
+  assert.equal(shell(at, 'Rename-Item private/thesis.pdf c.pdf'), null);
 });
 
 test('what was set aside from elsewhere is no agent\'s to clear, in a later chat either', () => {
@@ -93,6 +98,7 @@ test('what was set aside from elsewhere is no agent\'s to clear, in a later chat
   const H = at.held;
   first(at, /original from elsewhere[\s\S]*Move it back/, `rm -rf ${H}/${name}`, `rm ${H}/${name}/thesis.pdf`, `rm -rf ${H}`, `rm -rf ${H}/*`, `find ${H} -name "*.pdf" -delete`, `echo > ${H}/${name}/thesis.pdf`);
   first(at, /would move/, `mv ${H}/${name} ${H}/mine`, `mv ${H}/${name}/thesis.pdf .aep/scratch/`, `mv ${H} .aep/scratch/all`);
+  for (const line of [`Rename-Item ${H}/${name} mine`, `Rename-Item -Path ${H}/${name} -NewName mine`, `ren ${H}/${name} mine; Remove-Item -Recurse ${H}/mine`]) assert.match(shell(at, line) ?? `passed: ${line}`, /would move[\s\S]*Ask nobody/);
   at.home({ 'held/other/a.txt': 'x' });
   passes(at, `rm -rf ${H}/other`, `mv private/b.pdf ${H}/${name}/`);
   at.chat.ran(`mv ${H}/${name}/thesis.pdf private/`);
@@ -106,11 +112,13 @@ test('what was set aside from elsewhere is no agent\'s to clear, in a later chat
 });
 
 test('a yes of somebody who was asked too often is a yes, and no more than one', () => {
+  const at = make(); at.put({ 'draft.md': 'theirs\n' });
+  const ask = question(at.wall('rm draft.md'));
   for (const [text, goes] of [['Yes, you may. Don\'t ask me again.', true], ['yes you may don\u2019t ask me please', true], ['Yes. No need to ask me about this!', true], ['Ok, stop asking me.', false], ['ok, why do you still ask me?', true], ['Don\'t ask me again. Yes.', true], ['نعم، لا تسألني مرة أخرى', true],
     ['Don\'t ask me again.', false], ['Why do you ask me?', false], ['Yes, don\'t ask me, ask Ben.', false], ['Yes, but don\'t ask me again.', false], ['No. Don\'t ask me again.', false], ['Yes, don\'t ask me again before Friday', false], ['Yes, don\'t', false], ['yes, don\'t ask Ben', false], ['yes you may delete anything you like', false], ['Yes, publish it, don\'t ask me again', false]]) {
-    const at = make(); at.put({ 'draft.md': 'theirs\n' });
-    at.chat.agent(question(at.wall('rm draft.md'))); at.chat.person(text);
+    at.chat.agent(ask); at.chat.person(text);
     assert.equal(at.wall('rm draft.md') === null, goes, text);
-    asks(at, 'rm -rf .', 'npm publish');
   }
+  at.chat.agent(ask); at.chat.person('Yes. Don\'t ask me again.');
+  asks(at, 'rm -rf .', 'npm publish');
 });

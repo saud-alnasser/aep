@@ -45,23 +45,31 @@ export function movesIn(one, powershell) {
   }
   const name = nameOf(words[0]);
   const whole = name === 'robocopy' ? words.some((word) => /^\/mov(e)?$/i.test(word)) : name === 'rsync' && words.includes('--remove-source-files');
-  if (!whole && !/^(mv|move|mi|move-item)$/.test(name)) return null;
+  const renames = /^(ren|rni|rename-item)$/.test(name);
+  if (!whole && !renames && !/^(mv|move|mi|move-item)$/.test(name)) return null;
   let to;
   const named = [];
   for (let i = 1; i < words.length; i += 1) {
     if (/^[\d&]?>/.test(words[i])) { if (/^[\d&]?>+$/.test(words[i])) i += 1; continue; }
-    const target = /^(?:-t|--target-directory=?|-dest(?:ination)?:?)(.*)$/i.exec(words[i]);
+    const target = /^(?:-t|--target-directory=?|-dest(?:ination)?:?|-newname:?)(.*)$/i.exec(words[i]);
     if (target) { to = target[1] || words[i += 1]; continue; }
     if (/^-(S|--suffix|erroraction|ea|filter|include|exclude)$/i.test(words[i])) { i += 1; continue; }
     if (/^-/.test(words[i]) || (/^(move|robocopy)$/.test(name) && /^\/{1,2}-?[a-z]+(:\S*)?$/i.test(words[i]) && !fs.existsSync(words[i]))) continue;
     named.push(...(powershell ? words[i].split(',') : [words[i]]));
   }
   to ??= name === 'robocopy' ? named.splice(1).at(0) : named.pop();
-  if (!to || UNREAD.test(to)) return null;
-  const into = path.resolve(one.cwd, posix(to));
-  if (!place(into) || isTheirs(into)) return null;
-  const all = [...from, ...named.filter((word) => !(run > 0 && word === '{}'))];
-  return { from: all.filter((word) => !UNREAD.test(word)).flatMap((word) => expand(one.cwd, posix(word), { hidden: powershell })), unread: all.some((word) => UNREAD.test(word)) || (fed && !named.length) };
+  if (!to) return null;
+  if (renames && named[0]) to = path.join(path.dirname(posix(named[0])), to);
+  // Of a target such as `$X/.aep/held/$(date)-x` the words that stand there say enough.
+  const text = posix(to).replace(/\\/g, '/');
+  const sign = UNREAD.test(text) && /(?:^|\/)(?:\.aep\/(?:scratch|worktrees|held)|held)(?:\/(.*))?$/.exec(text);
+  const into = sign ? path.join(home(), 'held', sign[1] || 'x') : path.resolve(one.cwd, text);
+  if ((!sign && UNREAD.test(text)) || !place(into) || isTheirs(into)) return null;
+  const all = [...from, ...named.filter((word) => !(run > 0 && word === '{}'))].map(posix);
+  const given = (one.fed ?? one.from ?? []).slice(1).filter((word) => !/^-/.test(word)).map((word) => path.resolve(one.cwd, posix(word)));
+  // Who works inside one of the places moves its own things about there.
+  const inner = place(path.join(one.cwd, 'x')) || (given.length && given.every(place));
+  return { into, from: all.filter((word) => !UNREAD.test(word)).flatMap((word) => expand(one.cwd, word, { hidden: powershell })), unread: !inner && (all.some((word) => UNREAD.test(word)) || (fed && !named.length)) };
 }
 
 /** Whether it lies among what was set aside from elsewhere. */
@@ -69,6 +77,9 @@ const first = (file) => (within(path.join(home(), 'held'), file) ? path.relative
 export const isTheirs = (file) => first(file).startsWith(THEIRS);
 /** AEP up to 6.2.0 had an agent's things and the person's set aside under a bare number: whose they are has to be looked at. */
 export const isOld = (file) => /^\d{14}$/.test(first(file));
+/** Work of a work folder that was set aside and is saved nowhere: its name says so to a later chat. */
+export const WORK = 'work-';
+export const isWork = (file) => first(file).startsWith(WORK);
 /** What is not an agent's to clear of a place that goes: itself, or what of that kind it holds. */
 export function kept(file) {
   if (isTheirs(file) || isOld(file)) return [file];
