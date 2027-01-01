@@ -18,6 +18,7 @@
   Working, Checking and Done by itself, within a second or so. It reads the project's files in every work folder and what the chats
   leave behind, and uses no tokens. A card opens its chat. Its round button opens what waits for you, beside the board: pictures, a page,
   a text or a question with its options. You answer one after the other, also on a spot of a picture, and it goes as one message.
+  It works by touch too. The play button opens your app, and starts it where you allowed the command it shows.
 - **A project that is on its way** gets both pages, and old specs and plans go once what still holds in them has its place.
 
 ### Changed

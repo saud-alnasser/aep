@@ -51,12 +51,17 @@ less often after a minute without a change, not at all with no page open, and en
 
 - What is done and which iteration is the current one come from main, also from what was fetched and isn't pulled yet. A line ticked only
   in a work folder is being checked. Every folder on Git's record counts, whoever made it; a job is one card, told by the page in its own folder.
-- What isn't surely known is left out: no number and no state is guessed. What an agent does at the moment is the last tool in its record.
+- What isn't surely known is left out: no number and no state is guessed. What an agent does at the moment is the last tool in its record. Who
+  says it is busy and wrote nothing for half an hour is not shown at work.
 - A press on a card opens its thread. Its round button opens what it wants looked at, in a pane beside it: pictures, films, texts, the app, or a
   question with its options. What the person answers is saved in their browser and goes to the chat once, as one message, when the last is
-  answered or the pane closes. Where the page can't reach the chat the message is copied, and they paste it. It never counts as a permission, and
+  answered or the pane closes. An answer belongs to the question it was given to: where the card asks something else by then, or is gone, it is
+  shown beside it, and only they drop it. Where the page can't reach the chat the message is copied, and they paste it. It never counts as a permission, and
   a permission is given in the thread alone.
-- It runs no command, and opens only web addresses and files inside the project, never through its own address.
+- It opens only web addresses and files inside the project, never through its own address. It runs one command, the app's (`lib/app.mjs`): only in
+  the exact form ``- try: <address on this computer> with `<command>` `` as committed in main, with main checked out, in the person's own project.
+  The first press shows the command and its folder, and nothing starts before "Start it"; a changed command is asked again. What answers already
+  is only opened. The app ends with the board and all it began, by its own process id; if the board itself is killed, the app may stay.
 - GitHub is asked only for how the pull requests on the board stand, with the person's own `gh`, and only while a page is open.
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,

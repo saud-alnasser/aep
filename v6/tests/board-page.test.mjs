@@ -37,8 +37,6 @@ function beside(seed, dice) {
   const ids = {};
   const iteration = (n, now) => { const size = n === 9 ? 15 : 1 + Math.floor(next() * 4); ids[n] ??= Array.from({ length: size }, (_, i) => `${n}-${i}`); const cards = ids[n].map(card); if (n < now) for (const one of cards) for (const name of Object.keys(one)) if (!['id', 'title'].includes(name)) delete one[name]; if (n < now) cards.forEach((one) => Object.assign(one, { col: 3, state: 'done', say: '' })); return { name: String(n), label: `Iteration ${n}`, tag: `1.${n}.0`, kind: n < now ? 'was' : n === now ? 'now' : 'next', out: n < now, cards, all: cards.length, done: cards.filter((one) => one.state === 'done').length, tries: n < now ? 'https://example.com/' : undefined }; };
   const world = { now: 9, list: [], loose: 0 };
-  /** What can't be answered any more may take its answer along. */
-  const forgive = () => { const all = new Map([...world.list.flatMap((one) => one.cards), ...world.free].map((one) => [one.id, one])); window.marks = marks.filter(({ id, about }) => { const its = all.get(id); return its?.look && JSON.stringify([its.wants, its.asks?.map((one) => one.text)]) === about; }); keep(); };
   const keep = () => localStorage.setItem('marks', JSON.stringify([marks, sent]));
   [window.marks, window.sent] = JSON.parse(localStorage.getItem('marks') ?? '[[],""]');
   const state = () => ({ id: 'shop', name: 'Bakery shop', computer: 'here', current: String(world.now), iterations: world.list, loose: world.free });
@@ -48,15 +46,19 @@ function beside(seed, dice) {
     if (roll < 0.7) { for (let i = 0; i < most; i += 1) { const at = Math.floor(next() * now.cards.length); now.cards[at] = card(now.cards[at].id); } } else if (roll < 0.8) world.free = ['f1', 'f2', 'f3'].filter(() => next() < 0.6).map(card);
     else if (roll < 0.9) { const at = ids[world.now]; if (at.length > 2 && next() < 0.5) { now.cards = now.cards.filter((one) => one.id !== at[0]); at.shift(); } else { const id = `n${Math.floor(next() * 1e6)}`; at.push(id); now.cards.push(card(id)); } } else { world.now = world.now >= 11 ? 9 : world.now + 1; world.list = world.list.map((_, i) => iteration(i + 1, world.now)); }
     now.all = now.cards.length; now.done = now.cards.filter((one) => one.state === 'done').length;
-    forgive(); take(structuredClone(state()));
+    take(structuredClone(state()));
   };
   /** A letter of its own for everything typed or said, so that none can be lost unseen. */
   let letter = Number(localStorage.getItem('letter')) || 0x4e00;
   window.glyph = () => { letter += 1; localStorage.setItem('letter', letter); return String.fromCharCode(letter); };
-  document.addEventListener('input', (event) => { const its = paned && asking().find((one) => one.id === paned.id); if (its && event.data) { marks.push({ letter: event.data, id: its.id, about: about(its), talk: Boolean(hear) }); keep(); } }, true);
+  document.addEventListener('input', (event) => { const its = paned && asking().find((one) => one.id === paned.id); if (its && event.data) { marks.push({ letter: event.data, id: its.id, talk: Boolean(hear) }); keep(); } }, true);
   // Escape and the phone's cross take back what was said and typed since the talk began, and that is meant.
   const back = () => { if (hear) { window.marks = marks.filter((one) => !one.talk); keep(); } };
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') back(); }, true); document.addEventListener('click', (event) => { if (event.target.closest('.drop')) back(); }, true);
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') back(); }, true); document.addEventListener('click', (event) => {
+    if (event.target.closest('.drop')) back();
+    // What they drop themselves may go.
+    const row = event.target.closest('.left'); if (row && /^Drop/.test(event.target.textContent)) { const text = JSON.stringify(told[row.dataset.id]?.[row.dataset.key] ?? ''); window.marks = marks.filter((one) => !text.includes(one.letter)); keep(); }
+  }, true);
   window.utter = null;
   door = {
     send: async (text) => { await new Promise((done) => setTimeout(done, next() * 60)); if (next() < 0.3) return false; window.sent += text; keep(); return true; },
@@ -85,7 +87,7 @@ function beside(seed, dice) {
     if (document.documentElement.scrollWidth > innerWidth) list.push('wider than the window');
     return list;
   };
-  forgive(); take(structuredClone(state()));
+  take(structuredClone(state()));
 }
 
 async function wild(t, touch) {
@@ -104,7 +106,7 @@ async function wild(t, touch) {
   const { send, run, errors } = its; const next = dice(SEED + (touch ? 1000 : 0)); const any = (list) => list[Math.floor(next() * list.length)];
   const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
   const load = async () => { await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` }); for (const until = Date.now() + 4000; await run('typeof wrong !== "function" || !document.querySelector(".card")').catch(() => true);) { if (Date.now() > until) throw new Error(`the page did not come: ${errors.join('; ')} ${await run('location.href + typeof wrong + document.body.innerHTML.length + document.querySelectorAll(".card").length')}`); await wait(50); } };
-  const WHERE = ['.card', '.start', '.start', '.start', '.facts button', '#road button', '#road .segs i', '#thr button', '#pane [data-do]', '#pane [data-do="1"]', '#pane .opt', '#pane .shot', '#pane .shot', '#pane .row button', '.send', '.mic', '.mic', '.stop', '.drop', '.say textarea', '.say textarea', '.stage', '.pin', '#full [data-do]', '#full nav button', '.bar-top', '#try', 'body'];
+  const WHERE = ['.card', '.start', '.start', '.start', '.facts button', '#road button', '#road .segs i', '#thr button', '#pane [data-do]', '#pane [data-do="1"]', '#pane .opt', '#pane .shot', '#pane .shot', '#pane .row button', '.send', '.mic', '.mic', '.stop', '.drop', '.say textarea', '.say textarea', '.stage', '.left button', '.left button', '.pin', '#full [data-do]', '#full nav button', '.bar-top', '#try', 'body'];
   /** The middle of something that can be pressed, or null. */
   const place = (what, n) => run(`(() => { const list = [...document.querySelectorAll(${JSON.stringify(what)})].filter((el) => { const at = el.getBoundingClientRect(); return at.width && at.bottom > 0 && at.top < innerHeight && at.right > 0 && at.left < innerWidth; }); const el = list[Math.floor(${n} * list.length)]; if (!el) return null; const at = el.getBoundingClientRect(); return [Math.max(2, Math.min(innerWidth - 3, at.left + at.width / 2)), Math.max(2, Math.min(innerHeight - 3, at.top + at.height / 2))]; })()`);
   const mouse = (type, x, y, more = {}) => send('Input.dispatchMouseEvent', { type, x, y, ...more });

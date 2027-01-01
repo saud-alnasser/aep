@@ -33,8 +33,8 @@ function frame() {
   road(version);
   tryButton(version);
   const text = (!version ? '' : version.kind === 'none' || version.empty ? 'Nothing planned yet' : version.kind === 'next' ? many(version.cards.length, 'wish').replace('wishs', 'wishes') : version.kind === 'later' ? many(version.cards.length, 'idea') : waits(version) ? `${version.done} of ${version.all} done` : version.kind === 'was' && version.out ? `Version ${version.tag} is out` : version.kind === 'was' && /\d$/.test(version.label) ? `${version.label} is finished` : `${version.done} of ${version.all} done`);
-  const num = $('num'); if (!num.firstChild) num.append(make('b'), make('small'));
-  put(num.firstChild, text); put(num.lastChild, version?.today ? `${version.today} today` : '');
+  const num = $('num'); if (!num.querySelector('b')) num.prepend(make('b'), make('small'));
+  put(num.firstChild, text); put(num.children[1], version?.today ? `${version.today} today` : '');
   threads();
   tell();
   if (listed) fill();
@@ -189,13 +189,14 @@ T.append(draw('<circle class="base" cx="22" cy="22" r="19"/><circle class="bar" 
 function tryButton(version) {
   if (!version || version.kind === 'none' || (version.empty && S.iterations.length === 1)) { T.remove(); return; }
   if (!T.isConnected) { document.querySelector('header').prepend(T); if (T.dataset.seen) come(T); T.dataset.seen = 1; }
-  const can = version.tries;
-  T.setAttribute('aria-disabled', !can && !version.how);
+  const can = version.tries; const its = version.app?.at;
+  T.setAttribute('aria-disabled', !can && !version.how && !its);
+  halt(version.app);
   if (web(can)) { out(T, can); T.removeAttribute('role'); } else { T.removeAttribute('href'); T.setAttribute('role', 'button'); }
-  T.className = won?.out && won.name === version.name ? 'won' : '';
+  T.className = won?.out && won.name === version.name ? 'won' : its === 'starts' ? 'starts' : '';
   T.querySelector('.bar').style.strokeDashoffset = 100 - (version.all ? 100 * version.done / version.all : 0);
   const name = version.tag ?? version.label;
-  const text = can ? version.kind === 'now' ? `Open ${name} as far as it is` : `Open ${version.tag ? 'version ' : ''}${name}` : version.how ? `Copy how to start it:\n${version.how}` : version.cant ?? 'Nothing to open yet';
+  const text = its && !can ? { off: 'Start the app', starts: 'Starting…', failed: 'It did not start. Press to see why' }[its] ?? 'Starting…' : can ? version.kind === 'now' ? `Open ${name} as far as it is` : `Open ${version.tag ? 'version ' : ''}${name}` : version.how ? `Copy how to start it:\n${version.how}` : version.cant ?? 'Nothing to open yet';
   hints(T, text, false);
   T.setAttribute('aria-label', text);
 }
@@ -204,10 +205,41 @@ const start = (id) => fetch('/try', { method: 'POST', body: id }).then((its) => 
 T.onclick = () => {
   const version = shown();
   if (T.hasAttribute('href')) return;
-  if (version.tries) start(`iteration ${version.name}`);
+  if (version.app && !version.tries) press(version);
+  else if (version.tries) start(`iteration ${version.name}`);
   else if (version.how) navigator.clipboard.writeText(version.how).then(() => note(`Copied: ${version.how}`), () => note(version.how));
 };
 T.onkeydown = (event) => { if (/^( |Enter)$/.test(event.key) && !T.hasAttribute('href')) { event.preventDefault(); T.click(); } };
+
+// The app itself: started here only after they saw the command and its folder, and allowed it. Only board.mjs can do it.
+const halted = make('button', 'Stop the app', 'halt'); halted.type = 'button'; halted.onclick = () => { halted.hidden = true; fetch('/stop', { method: 'POST' }).catch(() => {}); };
+function halt(its) {
+  const on = /^(starts|runs)$/.test(its?.at); if (!halted.isConnected) $('num').append(halted);
+  halted.hidden = !on;
+  if (its?.at !== halted.at) { if (its?.at === 'failed' && halted.at === 'starts') failed(shown()); else if (its?.at !== 'off') away(); halted.at = its?.at; }
+}
+const away = () => conceal($('app'), { transform: 'scale(.97)' });
+/** A few words, what they are about as it is, and what can be done. */
+function sheet(title, text, more, word, act) {
+  const A = $('app'); const [yes, no] = [make('button', word, 'yes'), make('button', 'Cancel')]; yes.type = no.type = 'button';
+  const code = make('pre', text); code.dir = 'ltr'; const acts = make('div'); acts.append(no, yes);
+  A.replaceChildren(make('b', title), ...(text ? [code] : []), ...(more ? [make('small', more)] : []), acts);
+  no.onclick = () => { away(); T.focus(); }; yes.onclick = () => { away(); T.focus(); act(); };
+  reveal(A, { transform: 'scale(.94)' });
+  const at = T.getBoundingClientRect(); A.style.left = `${Math.max(8, Math.min(at.left, innerWidth - A.offsetWidth - 8))}px`; A.style.top = `${at.bottom + 8}px`;
+  yes.focus({ preventScroll: true });
+}
+const failed = (version) => sheet(version.app.why, version.app.rows.join('\n').trim(), '', 'Try again', () => press(version, true));
+/** `word` says yes to exactly what was shown. */
+async function press(version, again = false, word = '') {
+  if (version.app.at === 'starts') return;
+  if (version.app.at === 'failed' && !again) { failed(version); return; }
+  let its = null;
+  try { const answer = await fetch('/start', { method: 'POST', body: `iteration ${version.name}\n${word}` }); its = answer.ok ? await answer.json() : null; } catch { /* the board is gone, and says so itself */ }
+  if (!its) note('It can’t be started from here any more.'); else if (its.ask) sheet('Start it on this computer?', its.ask.command, `in ${its.ask.folder}`, 'Start it', () => press(version, true, its.ask.word));
+}
+document.addEventListener('click', (event) => { if (!$('app').hidden && !event.target.closest('#app, #try')) away(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('app').hidden) { event.stopImmediatePropagation(); away(); T.focus(); } }, true);
 
 /** A version went out: shown once, and then the look goes on to what is worked on now. */
 function celebrate(name) {

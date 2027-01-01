@@ -48,7 +48,8 @@ function talk() {
     change(unit, () => { unit.text = text; });
   };
   const was = foot.querySelector('.say')?.getBoundingClientRect().height;
-  foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'Say something about this moment' : 'Say something, or press a spot', (pin ?? its.unit)?.text ?? '', put, async () => {
+  const what = JSON.stringify([its.card.id, its.card.files[lens.i]?.name, spotAt]); hear?.back(what);
+  foot.replaceChildren(box(what, pin ? `What about spot ${spotAt + 1}?` : film ? 'Say something about this moment' : 'Say something, or press a spot', (pin ?? its.unit)?.text ?? '', put, async () => {
     const which = JSON.stringify([its.card.id, lens.i, spotAt]);
     if (hear) { await hear.stop(); await seen(); if (!$('full').open || JSON.stringify([current()?.id, lens.i, spotAt]) !== which) return; }
     const unit = inFull()?.unit;
@@ -86,7 +87,7 @@ function full(to, way = 0) {
   const F = $('full'); const card = current();
   if (!card?.files) { closeFull(); return; }
   const n = card.files.length; const i = (to + n) % n;
-  lens = { z: 1, x: 0, y: 0, i }; fingers.clear();
+  lens = { z: 1, x: 0, y: 0, i, of: `${card.id} ${card.files[i].name}` }; fingers.clear();
   const film = FILM.test(card.files[i].name); const word = called(card.files)[i];
   const head = bar(word, make('span', n > 1 ? `${i + 1} of ${n}` : ''));
   const stage = make('div', '', 'stage'); stage.tabIndex = -1; const box = make('div', '', `media${film ? ' film' : ''}`); stage.append(box);
