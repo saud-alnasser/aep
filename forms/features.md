@@ -18,7 +18,8 @@ now brings stands in `finish.md` until it is accepted; then each line becomes a 
 `node "<AEP>/lib/finish.mjs" <folder> --features [area]` writes one.
 
 **A proof is something the next one can doubt and see again,** never only a test's name: a test moves, and its name says nothing of what came out. Nor is "the tests
-passed" one. Say what came out for each thing the page promises, only what you saw; what has no answer goes to "Not shown". A screen or a text: somebody looked. A sum: numbers that were put in and came out. Sign-in and rights: also who is refused, and always a test. Tests
+passed" one. Say what came out for each thing the page promises, in a line or two with the case that tells
+most, and only what you saw. A promise without an answer goes to "Not shown"; what the page doesn't promise isn't named. A screen or a text: somebody looked. A sum: numbers that were put in and came out. Sign-in and rights: also who is refused, and always a test. Tests
 stay and run; who needs the fitting one searches for it, and where there is none says so and tries the thing itself. Whoever changes
 a feature reads its page again, checks it again, and writes the proof and its day anew. An older page that only names a test stands until then.
 

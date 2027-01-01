@@ -1,4 +1,4 @@
-# Proof says what makes it right
+# Proof says what came out
 
 ## goal
 
@@ -30,6 +30,10 @@ The person: a proof that only points at a test file limits the agent, and it goe
 
 - The two faults, `tests/finish.test.mjs`. It found one in this project at once: a page named a test that had another name since.
 
+- The forms, the counter, and this project's own pages that 6.3.3 changed: each proof from what its tests were seen to do.
+- An agent that had only the three forms wrote a feature, an iteration and a job for an invented till: each proof with cases and a day, none with a test's name.
+  Two doubts of it were settled in the form: how long a proof is, and what is too small for "Not shown".
+
 ## next
 
-- This project's own pages that 6.3.3 changed: each proof from what is really seen. An agent that gets only the forms.
+- Nothing.

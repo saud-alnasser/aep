@@ -1,4 +1,4 @@
-# Board in Claude shows real work
+# Board shows the real work
 
 ## goal
 
