@@ -424,7 +424,7 @@ export function board(from, clean = (text) => text) {
     if (own) return { tries: own };
     const now = one.kind === 'now' || (newest && !one.out);
     if (!now && !(one.out && same(one.tag, its))) return { cant: `${one.tag ?? one.label} can't be opened any more` };
-    const whole = /^(?:- *)?try: *(?!<)(.+)$/mi.exec(said(path.join(root, '.aep/project.md')) ?? '')?.[1].trim();
+    const whole = /^(?:- *)?try: *([^<\s].*)$/mi.exec(said(path.join(root, '.aep/project.md')) ?? '')?.[1].trim();
     if (!whole) return { cant: 'Nothing to open yet' };
     const where = toTry(whole, root, root);
     if (where) return { tries: where };
