@@ -7,7 +7,7 @@ The person isn't asked again for what they answered, and clearing `scratch`, `wo
 - "Yes, you may. Don't ask me again." is a yes, typed here or handed on from the project's chat.
 - What an agent no longer needs in those three places goes without a question, `held/` included.
 - Work in a work folder that is saved nowhere: the agent is told to save it first, and nobody is asked.
-- An original of the person's that was moved in goes back. It can't be deleted there.
+- An original of the person's comes in as a copy. It had to be moved: it goes back, and can't be deleted there, in no later chat either.
 
 ## limits
 
@@ -28,7 +28,9 @@ The person isn't asked again for what they answered, and clearing `scratch`, `wo
   it and the server's rows were there. Only the words were more than a plain yes.
 - 2027-01-01: "yes, you may delete anything under …" stays no yes for one line: it names more than the question, and a program can't
   tell how far it goes. With the three places free it isn't needed.
-- 2027-01-01: what the wall itself has an agent set aside from elsewhere goes to `held/theirs-…`, so that a later chat knows it too.
+- 2027-01-01, after the second reader: ~~the wall looks back at what this chat moved in~~. It looks at the move itself, since a later
+  chat can't know it and a move has many forms. An original goes to `held/theirs-…`. A folder under a bare number, as 6.2.0 named
+  them, is looked into before it goes.
 
 ## next
 

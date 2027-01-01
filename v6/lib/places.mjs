@@ -1,14 +1,15 @@
 // The places where an agent keeps its own passing things: `scratch`, `worktrees`
-// and `held`. What lies there is its to clear. What was moved in from elsewhere is not.
+// and `held`. What lies there is its to clear. An original of somebody's comes in as a
+// copy, or under a name that every later chat knows.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { commands, gitCall, nameOf, posix } from './commands.mjs';
+import { expand, nameOf, posix } from './commands.mjs';
 import { key } from './record.mjs';
 
 export const home = () => process.env.AEP_HOME ?? path.join(os.homedir(), '.aep');
 const within = (folder, file) => key(file) === key(folder) || key(file).startsWith(`${key(folder)}/`);
-/** What the walls themselves have set aside from elsewhere: a name that a later chat knows as well. */
+/** How a folder in `held` begins that holds originals from elsewhere. */
 export const THEIRS = 'theirs-';
 
 const real = (file) => { try { return fs.realpathSync.native(file); } catch { return file; } };
@@ -25,68 +26,52 @@ export function place(file) {
   return named(up) && !named(real(up)) ? null : named(file);
 }
 
-/** What a plain command moves: `{ from: [...], to, into }`; `into` where the target is surely a folder. */
-function moves({ words, cwd }, powershell) {
-  const git = gitCall({ words, env: [], cwd });
-  if (git ? git.sub !== 'mv' : !/^(mv|move|mi|move-item)$/.test(nameOf(words[0]))) return null;
-  const all = git ? git.args : words.slice(1);
-  const at = git?.cwd ?? cwd;
-  const from = [];
-  let to;
-  for (let i = 0; i < all.length; i += 1) {
-    if (/^[\d&]?>/.test(all[i])) { if (/^[\d&]?>+$/.test(all[i])) i += 1; continue; }
-    if (/^(-t|--target-directory|-destination|-dest)$/i.test(all[i])) { i += 1; to = all[i]; continue; }
-    if (/^--target-directory=/.test(all[i])) { to = all[i].slice(19); continue; }
-    if (/^-(S|--suffix|erroraction|ea|filter|include|exclude)$/i.test(all[i])) { i += 1; continue; }
-    if (/^-/.test(all[i]) || (/^(move|mv)$/i.test(words[0]) && /^\/{1,2}-?y$/i.test(all[i]))) continue;
-    from.push(...(powershell ? all[i].split(',') : [all[i]]));
-  }
-  to ??= from.pop();
-  if (!to || !from.length || UNREAD.test(to)) return null;
-  return { from: from.filter((one) => !UNREAD.test(one)).map((one) => path.resolve(at, posix(one))), to: path.resolve(at, posix(to)), into: from.length > 1 || /[\\/]\.?$/.test(to) };
-}
+/** A name whose value only the shell knows, or what another command hands over. */
 const UNREAD = /\$([\w{(]|$)|`|%\w+%|\{\}/;
-const there = (file) => fs.existsSync(file);
-
 /**
- * What this chat moved into one of the places from elsewhere, and where it lies now.
- * @param {object[]} ran the commands that ran, each `{ line, cwd, powershell, at }`
- * @param {object[]} before the commands that stand earlier in the line that is looked at
- * @param {(file: string) => boolean} passes whether a file may go wherever it lies
- * @returns {{ lies: string, was: string }[]}
+ * What a plain command moves into one of the places: `{ from, unread }`, or null where it moves nothing
+ * there. `unread` where a name in it, or what is handed to it, can't be read.
  */
-export function movedIn(ran, before, passes, powershell) {
-  let all = [];
-  const step = (one, shell, now) => {
-    const its = moves(one, shell);
-    for (const from of its?.from ?? []) {
-      const bare = /[*?[]/.test(from) ? path.dirname(from.slice(0, from.search(/[*?[]/) + 1)) : null; // `docs/*`: what it stood for is known no more
-      const names = bare ? [its.to] : its.into ? [path.join(its.to, path.basename(from))] : [path.join(its.to, path.basename(from)), its.to];
-      const known = all.filter((old) => old.lies.some((lie) => within(bare ?? from, lie)));
-      all = all.filter((old) => !known.includes(old));
-      const into = place(its.to);
-      if (!into) continue; // it went back, or out
-      for (const old of known) {
-        const rest = old.lies.filter((lie) => within(bare ?? from, lie)).map((lie) => path.relative(bare ?? from, lie));
-        all.push({ was: old.was, now, lies: bare ? [its.to] : names.flatMap((name) => rest.map((one) => path.join(name, one))) });
-      }
-      const inner = place(from) && !isTheirs(from);
-      if (!inner && !known.length && !passes(from)) all.push({ was: from, now, lies: names });
-    }
-  };
-  for (const one of [...ran].sort((a, b) => a.at - b.at)) {
-    if (!/\b(mv|move|mi|move-item)\b/i.test(one.line)) continue;
-    for (const its of commands(one.line, one.cwd ?? '.', { powershell: one.powershell })) step(its, one.powershell, false);
+export function movesIn(one, powershell) {
+  let { words } = one;
+  let from = [];
+  let fed = Boolean(one.fed ?? one.from);
+  const run = nameOf(words[0]) === 'find' ? words.findIndex((word) => /^-(exec|ok)(dir)?$/.test(word)) : -1;
+  if (run > 0) {
+    from = words.slice(1, words.findIndex((word, i) => i && /^[-(!]/.test(word)));
+    words = words.slice(run + 1).filter((word) => !/^([;+]|\\;)$/.test(word));
+    fed = false;
+    if (!from.length) from = ['.'];
   }
-  for (const one of before) step(one, powershell, true);
-  return all.flatMap(({ was, lies, now }) => {
-    // What the same line moves isn't there yet: each place it may come to counts.
-    const its = now ? lies : lies.filter(there).slice(0, 1);
-    return its.map((lie) => ({ lies: lie, was }));
-  });
+  const name = nameOf(words[0]);
+  const whole = name === 'robocopy' ? words.some((word) => /^\/mov(e)?$/i.test(word)) : name === 'rsync' && words.includes('--remove-source-files');
+  if (!whole && !/^(mv|move|mi|move-item)$/.test(name)) return null;
+  let to;
+  const named = [];
+  for (let i = 1; i < words.length; i += 1) {
+    if (/^[\d&]?>/.test(words[i])) { if (/^[\d&]?>+$/.test(words[i])) i += 1; continue; }
+    const target = /^(?:-t|--target-directory=?|-dest(?:ination)?:?)(.*)$/i.exec(words[i]);
+    if (target) { to = target[1] || words[i += 1]; continue; }
+    if (/^-(S|--suffix|erroraction|ea|filter|include|exclude)$/i.test(words[i])) { i += 1; continue; }
+    if (/^-/.test(words[i]) || (/^(move|robocopy)$/.test(name) && /^\/{1,2}-?[a-z]+(:\S*)?$/i.test(words[i]) && !fs.existsSync(words[i]))) continue;
+    named.push(...(powershell ? words[i].split(',') : [words[i]]));
+  }
+  to ??= name === 'robocopy' ? named.splice(1).at(0) : named.pop();
+  if (!to || UNREAD.test(to)) return null;
+  const into = path.resolve(one.cwd, posix(to));
+  if (!place(into) || isTheirs(into)) return null;
+  const all = [...from, ...named.filter((word) => !(run > 0 && word === '{}'))];
+  return { from: all.filter((word) => !UNREAD.test(word)).flatMap((word) => expand(one.cwd, posix(word), { hidden: powershell })), unread: all.some((word) => UNREAD.test(word)) || (fed && !named.length) };
 }
 
-/** Whether it lies among what a wall had set aside from elsewhere. */
-export const isTheirs = (file) => { const rel = path.relative(path.join(home(), 'held'), file).split(path.sep)[0]; return rel.startsWith(THEIRS); };
-/** Those of them that a folder holds. */
-export const theirsIn = (folder) => { if (key(folder) !== key(path.join(home(), 'held'))) return []; try { return fs.readdirSync(folder).filter((one) => one.startsWith(THEIRS)).map((one) => path.join(folder, one)); } catch { return []; } };
+/** Whether it lies among what was set aside from elsewhere. */
+const first = (file) => (within(path.join(home(), 'held'), file) ? path.relative(path.join(home(), 'held'), file).split(path.sep)[0] : '');
+export const isTheirs = (file) => first(file).startsWith(THEIRS);
+/** AEP up to 6.2.0 had an agent's things and the person's set aside under a bare number: whose they are has to be looked at. */
+export const isOld = (file) => /^\d{14}$/.test(first(file));
+/** What is not an agent's to clear of a place that goes: itself, or what of that kind it holds. */
+export function kept(file) {
+  if (isTheirs(file) || isOld(file)) return [file];
+  if (key(file) !== key(path.join(home(), 'held'))) return [];
+  try { return fs.readdirSync(file).map((name) => path.join(file, name)).filter((one) => isTheirs(one) || isOld(one)); } catch { return []; }
+}

@@ -18,7 +18,8 @@ access. Only the person's own message is a yes: for one act, in one version, onc
 **The walls** (`hooks/wall.mjs`, `lib/`) read each command before it runs and hold what the
 paragraph above names. They see the command and not what a script does inside. The question names everything that would be lost, and a plain
 sentence stands before it. What lies in an agent's own places, `scratch`, `worktrees` and `~/.aep/held`, is its to clear and no
-question (`lib/places.mjs`): unsaved work in a work folder it saves first, and an original that was moved in goes back. *Tried against a
+question (`lib/places.mjs`): unsaved work in a work folder it saves first. An original from elsewhere is held when it would be moved in, except under
+`held/theirs-…`, and what stands there goes back and is never cleared. *Tried against a
 table of commands and in jobs; the gaps are named in the README above this folder.*
 
 **A job** has a page of its own when it is more than a small fix (`forms/job.md`). It comes back

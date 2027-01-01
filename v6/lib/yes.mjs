@@ -12,7 +12,7 @@ const MORE = 'please|thanks|thank you|now|(?:do|delete|remove|publish|push|force
 const END = '(?:[ ,.!،]+|$)';
 const PLAIN = new RegExp(`^(?:please )?(?:${YES})${END}(?:(?:${YES}|${MORE})${END}){0,3}$`, 'u');
 /** What somebody adds who was asked too often. It takes nothing back, and is no yes by itself. */
-const ENOUGH = /(?<![\p{L}\d])(?:(?:and|so) )?(?:(?:please )?(?:don['’]?t|do not|stop|no need to|you don['’]?t (?:need|have) to) ask(?:ing)? me(?: again| any ?more| about (?:it|this|that))?|why (?:do |are )?you (?:still |always )?ask(?:ing)?(?: me)?(?: again)?[?؟]?|لا تسالني(?: مره (?:اخري|اخرى|ثانيه))?)(?![\p{L}\d'’])/gu;
+const ENOUGH = /(?<![\p{L}\d])(?:(?:and|so) )?(?:(?:please )?(?:don['’]?t|do not|no need to|you don['’]?t (?:need|have) to) ask(?:ing)? me(?: again| any ?more| about (?:it|this|that))?|why (?:do |are )?you (?:still |always )?ask(?:ing)?(?: me)?(?: again)?[?؟]?|لا تسالني(?: مره (?:اخري|اخرى|ثانيه))?)(?![\p{L}\d'’])/gu;
 /** An act named beside the yes, and how the question has to begin for it to be the same one. */
 const OUT = /^(release|publish|put|send|push|force-push|start|open|create|make|change|run|comment)\b/;
 const ACTS = [

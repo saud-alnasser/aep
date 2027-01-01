@@ -56,7 +56,7 @@ Git ignores `scratch/` and `worktrees/`; all else in `.aep/` is committed.
   project that is no longer needed goes. Saved nowhere yet, it is still needed: save it first. Another
   chat's job that still runs keeps its things.
 - Something of the person's from elsewhere comes in as a copy, and only the copy is deleted. An original
-  that was moved in goes back to where it was.
+  that has to move goes to `held/theirs-…` and from there back, never away.
 
 ## After a merge
 
