@@ -1,6 +1,7 @@
 // The Board on Claude: the same page, for the phone and every other device of the person's.
 //   node lib/feed.mjs page                  writes the page that is published once, for all projects, and names the file
-//   node lib/feed.mjs page <name> <address>  writes the small page of one project, which shows that one with its name fixed
+//   node lib/feed.mjs page <name>           writes the small page of one project, which shows that one with its name fixed
+//   node lib/feed.mjs up <address> [<name>]  notes where it was put up
 //   node lib/feed.mjs        says each change of each project in ~/.aep/projects.md as a line of JSON
 // The installed page on this computer starts the second and passes each line on. It ends with that page, and changes nothing.
 import fs from 'node:fs';
@@ -9,11 +10,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { board, page as whole } from './board.mjs';
 import { project } from './git.mjs';
+import { known, mark, projects, put } from './pages.mjs';
 import { home } from './places.mjs';
 import { open } from './shelf.mjs';
 
 const read = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-const named = () => { try { return read(path.join(home(), 'projects.md')).split('\n').map((row) => /^- ([\w.-]+): (.+?)\s*$/.exec(row)).filter(Boolean); } catch { return []; } };
 /** What only this computer can open can't be tried elsewhere: a file, or an address that answers here alone. */
 const away = ({ tries, ...one }) => (/^https:\/\/(?!localhost\b|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)/i.test(tries?.url ?? '') ? { ...one, tries: tries.url } : one);
 
@@ -27,8 +28,8 @@ export function feed(tell) {
   const said = new Map();
   const say = (name, one) => { const text = JSON.stringify(one); if (text !== said.get(name)) { said.set(name, text); tell({ name, place, ...one }); } };
   return () => {
-    const all = named();
-    for (const [, name, folder] of all) {
+    const all = projects();
+    for (const [name, folder] of all) {
       try {
         if (!fs.existsSync(folder)) throw new Error('Its folder is not there.');
         if (its.get(name)?.folder !== folder) its.set(name, { folder, board: board(folder, open), first: true });
@@ -38,7 +39,7 @@ export function feed(tell) {
         if (state) say(name, { main: moved(folder), state: { ...state, iterations: state.iterations.map((part) => ({ ...away(part), cards: part.cards.map(away) })), loose: state.loose.map(away) } });
       } catch (error) { its.delete(name); say(name, { trouble: error.message }); }
     }
-    for (const name of [...said.keys()]) if (!all.some(([, one]) => one === name)) { its.delete(name); said.delete(name); tell({ name, place, gone: true }); }
+    for (const name of [...said.keys()]) if (!all.some(([one]) => one === name)) { its.delete(name); said.delete(name); tell({ name, place, gone: true }); }
   };
 }
 
@@ -107,13 +108,22 @@ shown?.onMessage((its) => {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv[2] === 'page') {
-    const [, , , name, address] = process.argv;
-    if (name && !(/^[A-Za-z0-9-]+$/.test(name) && /^https:\/\/claude\.ai\/artifact\/[\w-]+$/.test(address ?? ''))) { console.error('Use: feed.mjs page <name: letters, digits, hyphens> https://claude.ai/artifact/<the board>'); process.exit(1); }
-    const file = path.join(home(), 'state', 'board', name ?? '', 'index.html');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, name ? small(name, address) : page());
-    console.log(file.replaceAll('\\', '/'));
+  const [, , what, ...more] = process.argv;
+  if (what === 'page' || what === 'up') {
+    const [name = ''] = what === 'up' ? more.slice(1) : more;
+    const address = what === 'up' ? more[0] : known()['']?.address;
+    const wrong = name && !projects().some(([one]) => one === name) ? `${name} is no project in ~/.aep/projects.md: write its line there first.` : what === 'up' && !/^(none|https:\/\/claude\.ai\/artifact\/[\w-]+)$/.test(address ?? '') ? 'Use: feed.mjs up <https://claude.ai/artifact/...> [<project>]' : name && !known()[''] && what === 'page' ? 'The page for all projects comes first: feed.mjs page' : '';
+    if (wrong) { console.error(wrong); process.exit(1); }
+    const text = name ? small(name, known()['']?.address) : page();
+    if (what === 'up') { put(name, address, text); console.log('noted'); } else {
+      const old = known()[name];
+      if (old?.mark === mark(text)) { put(name, old.address, text); console.log(`${old.address} holds this already: nothing to do.`); } else {
+        const file = path.join(home(), 'state', 'board', name, 'index.html');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, text);
+        console.log(`${file.replaceAll('\\', '/')}${old ? `\nA new version of ${old.address}` : ''}`);
+      }
+    }
   } else {
     process.stdout.on('error', () => process.exit(0));
     const look = feed((one) => process.stdout.write(`${JSON.stringify(one)}\n`));

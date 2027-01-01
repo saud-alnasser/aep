@@ -12,6 +12,7 @@ import { named } from '../lib/check.mjs';
 import { all as lines, inWords, outside } from '../lib/finish.mjs';
 import { fives } from '../lib/look.mjs';
 import { newer } from '../lib/newer.mjs';
+import { due } from '../lib/pages.mjs';
 import { jobPage, key, openJobs } from '../lib/record.mjs';
 
 const FORMAT = 1; // how the files in .aep/ are to be read; no release of AEP
@@ -142,7 +143,7 @@ function started(root, input, five) {
   if (five || input.hook_event_name === 'SubagentStart') return job(root, input, five);
   const its = project(root);
   maybe(() => { if (its) keepOut(its); });
-  return [maybe(() => room(root)), maybe(() => its && finished(its)), job(root, input, five)].filter(Boolean).join('\n\n');
+  return [maybe(() => room(root)), maybe(() => its && finished(its)), maybe(() => (input.source === 'startup' ? due(root) : '')), job(root, input, five)].filter(Boolean).join('\n\n');
 }
 
 /** What must not keep the job from coming back. */

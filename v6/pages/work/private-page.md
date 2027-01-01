@@ -33,15 +33,18 @@ It is the page of `<AEP>/board.mjs`, for the phone, other computers and beside a
 in `~/.aep/projects.md` onto Claude's servers, on a page that only the person can open: made only after they said so, and what
 stands under `## private` stays here.
 
-1. Once for all projects, in a chat on this computer: `node "<AEP>/lib/feed.mjs" page` names a file. Publish it as a new artifact, private as
-   it starts, with a database that only its owner reads and writes (collection `boards`) and the desktop ability with full access; its
-   address goes to the last line of `~/.aep/projects.md`, `board: <address>`. Once a release changed the page, publish it there anew.
+1. Once for all projects: `node "<AEP>/lib/feed.mjs" page` names a file. Publish it as a new artifact "Boards", private as
+   it starts, with a database that only its owner reads and writes (collection `boards`) and the desktop ability with full access. Then
+   `feed.mjs up <address>`.
 2. The person opens it in the Claude app on the computer, presses "Install on this computer", and in the app that opens
    "Send my boards from this computer". Claude asks whether it may read there: that yes is theirs alone. The app stays open, and it sends. After a
    new version Claude asks again. Another computer that works on the projects does the same.
-3. Once for each project, in that project's own chat: `node "<AEP>/lib/feed.mjs" page <name> <address>` with its name from
-   `projects.md`. Publish the file as an artifact of that chat with the comments ability, and watch it. In the project's
-   view they pick this small page. What they answer on it comes into that chat as their comment, one prompt for all of it. No second
-   page for the same project: look through the chat's artifacts first.
+3. Once for each project that has a Claude project, in a thread of it on this computer: its line stands in `~/.aep/projects.md`; `feed.mjs page <name>`, publish
+   the file as an artifact "Board" with the comments ability, then `feed.mjs up <address> <name>`. It stands in that project's list now. Tell the project's chat
+   its address: it watches it, so that what they answer on the Board arrives there as their comment, one prompt for all of it. Tell the person once:
+   "+ beside the chat, Custom view, Board". The project has no place in Claude: `feed.mjs up none <name>`.
+
+When a chat starts, a line says which page is missing or older than AEP. It names an address: publish the file there as a new version,
+then `up` again. Never a second page for the same project.
 
 A computer that is off shows when it was last heard. A chat in the cloud has no board of its own: what it does shows once it is in main.

@@ -67,8 +67,29 @@ test('the pages for Claude hold nothing of a project, and a name can\'t bring co
   const one = small('shop', 'https://claude.ai/artifact/abc');
   assert.match(one, /artifact\/abc#shop/);
   assert.doesNotMatch(small('</script><b>', 'https://claude.ai/artifact/abc'), /<\/script><b>/);
+});
+
+test('each page of the Board is put up once, and a chat hears when one is missing or old', () => {
   const at = toy(); all.push(at);
-  assert.equal(at.run('lib/feed.mjs', {}, ['page', 'shop', 'https://example.com/x']).code, 1);
-  const its = at.run('lib/feed.mjs', {}, ['page', 'shop', 'https://claude.ai/artifact/abc']);
-  assert.ok(fs.existsSync(its.out.trim()), its.err);
+  const feed = (...args) => at.run('lib/feed.mjs', {}, args);
+  const hears = (source = 'startup') => at.start('job', { source });
+  fs.mkdirSync(at.env.AEP_HOME, { recursive: true });
+  fs.writeFileSync(path.join(at.env.AEP_HOME, 'projects.md'), `- shop: ${at.root.replaceAll('\\', '/')}\n`);
+  assert.doesNotMatch(hears(), /Board/, 'never put there: nothing is said');
+  assert.equal(feed('page', 'shop').code, 1);
+  assert.ok(fs.existsSync(feed('page').out.trim()));
+  assert.equal(feed('up', 'https://example.com/x').code, 1);
+  assert.equal(feed('up', 'https://claude.ai/artifact/abc').code, 0);
+  assert.match(hears(), /no page of the Board in Claude yet/);
+  assert.match(fs.readFileSync(feed('page', 'shop').out.trim(), 'utf8'), /artifact\/abc#shop/);
+  assert.equal(feed('page', 'other').code, 1);
+  feed('up', 'https://claude.ai/artifact/def', 'shop');
+  assert.doesNotMatch(hears(), /Board/);
+  assert.match(feed('page', 'shop').out, /artifact\/def holds this already/);
+  const notes = path.join(at.env.AEP_HOME, 'state/board/pages.json');
+  fs.writeFileSync(notes, fs.readFileSync(notes, 'utf8').replace(/"version": "[^"]+"/g, '"version": "6.2.9"'));
+  assert.match(hears(), /the one for all projects and the small one of this project up to date/);
+  assert.doesNotMatch(hears('compact'), /Board/);
+  feed('page'); feed('page', 'shop');
+  assert.doesNotMatch(hears(), /Board/, 'a release that left the page as it was asks for nothing');
 });
