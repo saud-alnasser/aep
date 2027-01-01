@@ -1,12 +1,19 @@
 // Who decides about a merge: whose project it is, its stage, its users, the risk, and what brings main to people. All invented.
 import assert from 'node:assert';
+import path from 'node:path';
 import { after, test } from 'node:test';
-import { toy } from './toy.mjs';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { HERE, toy } from './toy.mjs';
 
 const all = [];
 after(() => all.forEach((one) => one.away()));
 const shop = (page, more = {}, options = {}) => { const at = toy({ files: { ...(page === null ? {} : { '.aep/project.md': page }), ...more }, ...options }); all.push(at); return { ...at, says: (...args) => { const its = at.run('lib/merge.mjs', {}, [at.root, ...args]); assert.equal(its.err, ''); return its.out.trim(); } }; };
-const answers = (at) => ['low', 'medium', 'high'].map((risk) => at.says(risk).replace(/^asks, because .+/, 'asks')).join(', ');
+/** All three risks in one go. */
+const answers = (at) => {
+  const its = spawnSync(process.execPath, ['--input-type=module', '-e', `import { answer, rule } from ${JSON.stringify(pathToFileURL(path.join(HERE, 'lib/merge.mjs')).href)}; const its = rule(process.argv[1]); console.log(['low', 'medium', 'high'].map((risk) => answer(its, risk, process.argv[1]).replace(/^asks, because .+/, 'asks')).join(', '));`, at.root], { cwd: at.root, env: at.env, encoding: 'utf8' });
+  assert.equal(its.stderr, ''); return its.stdout.trim();
+};
 const workflow = (on, step) => ({ '.github/workflows/out.yml': `name: out\n${on}\njobs:\n  out:\n    runs-on: ubuntu-latest\n    steps:\n      - ${step}\n` });
 const MAIN = 'on:\n  push:\n    branches: [main]'; const DEPLOY = 'run: ./deploy.sh production';
 

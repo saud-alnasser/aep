@@ -50,6 +50,7 @@ Repairs, and two things asked for: fewer questions, and no work that nobody sees
 
 - The folder `v6/` is gone. AEP 6.3.0 and older looked there for news and hear of no new release any more: in the folder AEP was put in
   from, `git pull`, then `node setup.mjs`.
+- The play button of the board opens your app once, also when it is pressed again just as the app comes up.
 - The tests keep their files in one temporary folder and clear it.
 
 ## 6.3.2

@@ -65,7 +65,8 @@ test('the app starts only after the person saw its command and its folder, and e
   fs.writeFileSync(page, was); at.git('commit', '-qam', 'as before');
   const again = (await at.post('/start', 'iteration i2')).its.ask;
   assert.deepEqual((await at.post('/start', `iteration i2\n${again.word}`)).its, {});
-  // Pressed twice it is one app.
+  // Pressed twice it is one app and one window, also in the moment when it answers and nobody has seen it yet.
+  await until(() => up(at.port));
   assert.deepEqual((await at.post('/start', 'iteration i2')).its, {});
   await until(() => at.see().app?.at === 'runs');
   assert.equal(await up(at.port), true);
