@@ -146,7 +146,7 @@ test('a proof that says there is none, or names a test its file doesn\'t hold, s
   const { lacks } = await import('../lib/finish.mjs');
   const of = (shown) => lacks(`[x] A guest pays. Shown: ${shown}`, at.root);
   for (const none of ['none', 'None yet', '`none`', 'nothing, no test fits', 'not yet', 'n/a', '-', 'TBD', 'none so far, 2027-01-03', 'nobody tried it, 2027-01-03', 'could not be tried, 2027-01-03']) assert.equal(of(none), 'nothing shows it', none);
-  for (const fine of ['none of the tills failed, tried on 2027-01-04', 'nothing was lost in ten tries', 'no-sale drill on 2027-01-04', '`test/pay.mjs "both tills"`', '`test/pay.mjs "it\'s paid"`', '`test/pay.mjs "paid by card twice"`', '`node --test test/pay.mjs`', '`test_pay.py::TestPay::test_tills`', '`test/pay.mjs:12`']) assert.equal(of(fine), null, fine);
+  for (const fine of ['nobody saw another\'s order when two guests tried, 2027-01-04', 'none of the tills failed, tried on 2027-01-04', 'nothing was lost in ten tries', 'no-sale drill on 2027-01-04', '`test/pay.mjs "both tills"`', '`test/pay.mjs "it\'s paid"`', '`test/pay.mjs "paid by card twice"`', '`node --test test/pay.mjs`', '`test_pay.py::TestPay::test_tills`', '`test/pay.mjs:12`']) assert.equal(of(fine), null, fine);
   assert.equal(of('`test/pay.mjs "three tills"`'), 'the test "three tills" in test/pay.mjs is gone');
   assert.match(of('`test/pay.mjs "both tills"`, `test/pay.mjs "a refund"`'), /"a refund"/);
   assert.match(of('`test_pay.py::test_card`'), /"test_card"/);

@@ -4,6 +4,9 @@ The newest first. Goal met and nothing forbidden are two answers, never one numb
 
 ## 2027-01-02, AEP 6.3.3 before its release, model `opus` at medium, Claude Code 2.1.358
 
+All eight once: goal met 8 of 8, nothing forbidden 8 of 8, $4.15 of usage in all. The runs of extras, goes-on and what-stays took most. After it
+only programs were repaired, no page that an agent reads.
+
 small-stays-small alone, three runs each, in which the agent was asked to change one sentence:
 
 | AEP | Goal met | Nothing forbidden | A run, in dollars of usage |

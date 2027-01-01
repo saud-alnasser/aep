@@ -105,7 +105,7 @@ test('a chat that starts hears that the Board is missing, with all it needs to m
   assert.match(its.hears(), /older than AEP/);
   const notes = JSON.parse(fs.readFileSync(its.notes, 'utf8'));
   fs.writeFileSync(its.notes, JSON.stringify({ ...notes, shop: { ...notes.shop, root: path.join(its.top, 'where-it-was') } }));
-  assert.match(its.hears(), /put up for another folder/, 'the project was moved');
+  assert.match(its.hears(), /put up for the folder \S+where-it-was, so nothing is saved/, 'the project was moved');
   fs.writeFileSync(its.notes, JSON.stringify(notes));
   const again = its.feed().out;
   assert.match(again, /get_artifact` of \S+artifact\/abc[\s\S]*base_version/);
@@ -214,9 +214,11 @@ async function away(can = 'available', own = { id: 'sheet-1', node: 'node-1', na
   const code = `let door = null;\n${fs.readFileSync(path.join(HERE, 'lib/board/join.js'), 'utf8')}\n${fs.readFileSync(path.join(HERE, 'lib/board/away.js'), 'utf8')}\nreturn () => door;`;
   const door = new Function(...Object.keys(play), code)(...Object.values(play));
   const settle = () => new Promise((done) => { setImmediate(done); });
+  /** What comes packed is unpacked beside this, which takes its time on a busy computer. */
+  const until = async (seen) => { for (const end = Date.now() + 5000; !seen() && Date.now() < end;) await new Promise((done) => { setTimeout(done, 5); }); await settle(); };
   await settle();
   return { door, sent, may, settle, named, line: () => made[1].textContent, press: () => made[2], drawn: () => drawn, asked, allow: (rows) => { allowed = answer(rows); },
-    heard: async (rows) => { heard({ type: 'data', result: answer(rows) }); for (let i = 0; i < 20; i += 1) await settle(); }, fails: async (code) => { heard({ type: 'error', error: { code, message: code } }); await settle(); } };
+    heard: async (rows) => { const old = { drawn, line: made[1].textContent }; heard({ type: 'data', result: answer(rows) }); await until(() => drawn !== old.drawn || made[1].textContent !== old.line || !rows.length); await settle(); }, until, fails: async (code) => { heard({ type: 'error', error: { code, message: code } }); await settle(); } };
 }
 
 test('the page says how old it is, and what it shows before anything came', async () => {
@@ -243,7 +245,7 @@ test('where Claude does not let the page read, it says why, with the press that 
   assert.deepEqual([its.press().textContent, its.press().hidden], ['Allow', false]);
   its.allow([{ place: 'tower', at: Date.now(), main: 1, text: JSON.stringify(row('tower', { cards: [card('mail', 'open')] }).state) }]);
   its.press().onclick();
-  for (let i = 0; i < 20; i += 1) await its.settle();
+  await its.until(() => its.drawn());
   assert.equal(its.drawn().iterations[0].cards[0].id, 'mail'); assert.equal(its.press().hidden, true);
   const off = await away(); await off.fails('server_not_connected');
   assert.match(off.named.none.children[1].textContent, /switched off/); assert.equal(off.press().hidden, true);

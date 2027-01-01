@@ -68,11 +68,15 @@ test('a merge that only collects goes in, one that is the release asks', () => {
     ['a workflow that main calls', { ...put('ci', job('    uses: ./.github/workflows/last.yml\n')), ...put('last', 'on: workflow_call\njobs:\n  it:\n    steps:\n      - run: npm publish\n') }],
     ['an action of its own', { ...put('ci', job('    steps:\n      - uses: ./tools/last\n')), 'tools/last/action.yml': 'runs:\n  steps:\n    - run: wrangler deploy\n' }],
     ['a deploy beside the tool that collects', put('out', job('    steps:\n      - uses: changesets/action@v1\n      - run: ./deploy.sh production\n'))],
+    ['all branches but one', workflow('on:\n  push:\n    branches-ignore: [docs]', DEPLOY)],
+    ['a preview with a button', workflow('on:\n  pull_request:\n  workflow_dispatch:', 'run: netlify deploy --dir=dist')],
     ['each night', workflow('on:\n  schedule:\n    - cron: "0 3 * * *"', DEPLOY)],
   ]) assert.equal(answers(shop(silent, files)), 'asks, asks, asks', name);
   // The step at a tag is the host's own: nothing else takes main.
   assert.equal(answers(shop(silent, { ...workflow('on:\n  push:\n    tags: ["v*"]', 'run: npx wrangler deploy'), 'wrangler.toml': '' })), 'goes in, asks, asks');
   assert.equal(answers(shop(silent, { ...put('ci', job('    uses: ./.github/workflows/test.yml\n')), ...put('test', 'on: workflow_call\njobs:\n  it:\n    steps:\n      - run: npm test\n'), ...TAGGED })), 'goes in, asks, asks');
+  // Names that only sound like a release.
+  for (const step of ['uses: EnricoMi/publish-unit-test-result-action@v2', 'uses: release-drafter/release-drafter@v6']) { assert.equal(answers(shop('- stage: pre-alpha\n- users: none\n', workflow(MAIN, step))), 'goes in, goes in, goes in', step); assert.match(shop(live, workflow(MAIN, step)).says('low'), /^goes in/); }
   // Only tests run there.
   assert.equal(answers(shop(live, workflow('on: [push, pull_request]', 'run: npm test'))), 'goes in, asks, asks');
   const young = '- stage: pre-alpha\n- users: none\n';
