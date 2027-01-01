@@ -29,6 +29,8 @@ A small fix or a try-out touches neither.
    what you leave out, short, in one message that ends with the question whether that is it. Their answers to your questions aren't
    that yes yet; only the piece of point 2 may come before it. This version exact, the next one rough, someday a list.
    Small enough to try soon: the least that is whole for its users.
+   "Go on" to a part whose lines they have seen is the yes to it, even seen as the rough next one: say what you add, take the likely answer to
+   what is open, and build. Only what 1 and 3 have you ask holds it.
 
 **A version is what really goes out,** under the product's real number: by its own scheme, else `major.minor.patch`. Something
 new makes it a minor one; a break of what people rely on, or a wholly new stage, a major one; repairs alone a patch, which has no
