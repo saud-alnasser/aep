@@ -1,4 +1,4 @@
-# A merge asks only where people could meet a mistake
+# Merges ask by stage and users
 
 ## goal
 

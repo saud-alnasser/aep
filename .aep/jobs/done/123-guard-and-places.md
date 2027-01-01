@@ -1,4 +1,4 @@
-# The guard holds when it could not look, and passing files can be cleared
+# Guard holds when it can't look
 
 ## goal
 

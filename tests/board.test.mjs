@@ -546,6 +546,18 @@ test('a chat that says it is busy and wrote nothing for long is not at work, and
   says('waiting', (os.uptime() + 3600) * 1000); assert.notEqual(at.card(ORDERS).thread, 'needs');
 });
 
+test('a chat whose file is being written over at that moment still runs', async (t) => {
+  const { running } = await import('../lib/board.mjs');
+  const at = await shop();
+  const before = process.env.CLAUDE_CONFIG_DIR; process.env.CLAUDE_CONFIG_DIR = at.env.CLAUDE_CONFIG_DIR;
+  t.after(() => { if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = before; });
+  const file = path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions', `${process.pid}.json`); fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: 's1', cwd: at.root, status: 'busy' }));
+  const real = fs.readFileSync; let empty = 2;
+  t.mock.method(fs, 'readFileSync', (one, ...rest) => (one === file && empty-- > 0 ? '' : real(one, ...rest)));
+  assert.equal(running().get('s1')?.status, 'busy');
+});
+
 test('the notes stay small, and a hook that gets nonsense says nothing', async () => {
   const at = await shop();
   at.env.AEP_NOTES_MOST = '600';

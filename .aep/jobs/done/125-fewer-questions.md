@@ -1,4 +1,4 @@
-# AEP asks for a yes only where one is needed, once, and plainly
+# Fewer questions for a yes
 
 ## goal
 

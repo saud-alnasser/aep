@@ -1,4 +1,4 @@
-# The Board in Claude shows only real work, and keeps itself up to date
+# Board in Claude shows real work
 
 ## goal
 

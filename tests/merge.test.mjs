@@ -54,11 +54,12 @@ test('a merge that only collects goes in, one that is the release asks', () => {
   assert.match(shop('- stage: beta\n- users: none\n- release: own step: the merge that raises the version\n').says(), /whatever its risk[\s\S]*the release step \(the merge that raises the version\) is what reaches people, and that one waits/);
 });
 
-test('what nobody wrote down is taken from what can be seen, and asked about once', () => {
+test('what nobody wrote down is taken from what can be seen, and asked about only where somebody may use it', () => {
   const fresh = shop(null);
   assert.equal(answers(fresh), 'goes in, goes in, goes in');
-  assert.match(fresh.start('rules'), /whatever its risk[\s\S]*Not written in \.aep\/project\.md: stage, users\.[\s\S]*ask about it once/);
+  assert.match(fresh.start('rules'), /whatever its risk[\s\S]*Not written in \.aep\/project\.md: stage, users\.[\s\S]*Ask nothing about it/, 'nothing shows a user, so nobody is asked');
   fresh.git('tag', 'v0.3.0'); assert.equal(answers(fresh), 'goes in, goes in, asks', 'a version is out, so somebody may use it');
+  assert.match(fresh.says(), /ask once, in larger work with what else you ask, never in a small fix or at a merge/);
   fresh.git('tag', 'v1.0.0'); assert.equal(answers(fresh), 'asks, asks, asks');
   const host = shop('- stage: production\n- users: none\n', { 'vercel.json': '{}' });
   assert.match(host.says(), /Not written in \.aep\/project\.md: release/);

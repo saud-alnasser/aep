@@ -1,4 +1,4 @@
-# <what it is, in a few words. `lib/job.mjs` writes this line and the two under `goal`; a small fix needs no more>
+# <what it is, in six words at most: the Board shows it as the card's name. The work became another: change it. `lib/job.mjs` writes this line and the two under `goal`; a small fix needs no more>
 
 ## goal
 

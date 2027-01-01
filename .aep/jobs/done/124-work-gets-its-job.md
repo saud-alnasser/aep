@@ -1,4 +1,4 @@
-# Every piece of work is a job, in an iteration
+# Every piece of work is a job
 
 ## goal
 
