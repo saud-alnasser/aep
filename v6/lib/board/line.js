@@ -46,7 +46,7 @@ function road(version) {
     const left = press.dataset.fold === 'l'; const n = Math.max(0, left ? at - 1 : S.iterations.length - 2 - at); const laid = open === press.dataset.fold;
     press.parentNode.classList.toggle('no', !n); press.firstChild.classList.toggle('none', !n); press.parentNode.classList.toggle('hid', laid || (left && !n));
     press.parentNode.classList.toggle('live', !laid && (left ? cur < at - 1 : cur > at + 1));
-    put(press.lastChild, n ? `${n} ${left ? 'older' : 'later'}` : left ? '\u00a0' : 'Later');
+    put(press.lastChild, n ? `${n} ${left ? 'older' : 'later'}` : 'Later');
     press.setAttribute('aria-expanded', laid); press.tabIndex = n && !laid ? 0 : -1;
   }
   // Laid out, it starts where one is.

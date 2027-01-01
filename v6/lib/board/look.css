@@ -453,7 +453,7 @@ button,a,.card{touch-action:manipulation}
   #full .bar-top .icon,#full nav .icon{--size:42px;border-radius:11px}
 }
 /* a card that nobody sees does not move */
-.card[data-off] *,.card[data-off] ::before,.card[data-off] ::after{animation-play-state:paused!important}
+.card[data-off]:not(.new) :is(*,::before,::after){animation-play-state:paused!important}
 
 /* everything that moves by itself */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
