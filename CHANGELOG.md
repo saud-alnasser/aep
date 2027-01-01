@@ -15,7 +15,7 @@
 - **Working with others.** In a shared project who doesn't use AEP writes nothing, and their changes are laid against the lists. Issues and
   boards aren't copied, and in someone else's project one pull request waits at a time.
 - **Nothing comes in unsaid.** The agent that reads each larger change also names what was added or changed though you didn't ask and
-  weren't told. It is written down as the agent's own idea, and the board marks it, or it goes out again.
+  weren't told. It is written down as the agent's own idea, and the board marks it, so nothing stays untracked.
 - **The board.** "Show me the board" opens a page on your computer where each line of the finish line is a card that goes from Next to
   Working, Checking and Done by itself, within a second or so. It reads the project's files in every work folder and what the chats
   leave behind, and uses no tokens. A card opens its chat. Its round button opens what waits for you, beside the board: pictures, a page,

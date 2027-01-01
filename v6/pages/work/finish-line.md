@@ -49,8 +49,8 @@ What they can't say yet is no stop: take the likely answer, say so, and let the 
 
 No new feature comes in by your own hand any more. A forgotten small part of an agreed line you make, and say
 so. A new idea of yours goes under `next` or `someday`, and is recommended at the next look.
-What came in without a word `second-reader` names as `unsaid:`. Before the merge it is a line with `Added: <why>`, ticked with its proof, and they
-hear of it; or it is out again and asked about.
+What came in without a word `second-reader` names as `unsaid:`. Before the merge you write it down without a question, a line with
+`Added: <why>` and its proof, so that they see it and can have it taken out.
 
 | They say, or you find | You do |
 | --- | --- |

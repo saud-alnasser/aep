@@ -23,7 +23,7 @@ First note the commit (`git rev-parse HEAD`): you judge that one, whatever comes
 Return only this, most serious first:
 
 - `serious: src/split.mjs:12: 100 split in 3 gives 99. Case: split(100, 3)`
-- `unsaid: the list can also be sorted by price (src/list.mjs). Say it: a line with "Added: <why>" in finish.md, or on the job's page where there is none, and tell them. Large, a gimmick, or it costs something: take it out and ask`
+- `unsaid: the list can also be sorted by price (src/list.mjs). Write it down: a line with "Added: <why>" in finish.md, or on the job's page where there is none`
 - `remark: ...`
 - `unclear: <what you could not tell>`
 

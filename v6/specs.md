@@ -88,8 +88,8 @@ What GitHub ran and failed holds too, what it never began does not. A pull reque
 also where main has moved on since; only GitHub can require more. *The rule was tried in small jobs, the reader on two invented changes.*
 
 **Readers.** `second-reader` looks once at every change that isn't small: goal, limits, proof, what breaks, how it fits the project, and what came in that
-nobody asked for and nobody said, which the maker then writes down as added or takes out; `rules-reader` always at work for
-someone else's project. *The first was tried, the second not in this form.*
+nobody asked for and nobody said, which the maker then writes down as added; `rules-reader` always at work for
+someone else's project. *The first was tried, also with two things nobody had asked for: it named both. The second not in this form.*
 
 **Wishes, principles, goals and notes.** Wishes hold everywhere, rules in one project. Principles
 decide where no rule does, the project's own before the general ones. Goals say how one sees that a project goes well; they guide and are
