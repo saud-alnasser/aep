@@ -40,7 +40,7 @@ function rules(root) {
   if (format > FORMAT) said.push(`This project's .aep/ has format ${format}, and this AEP knows up to ${FORMAT}. Read there what you can, write nothing in it, and tell the person that an update of AEP would help.`);
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
-  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`: open only those you touch. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
+  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`, a folder for each area: open only those you touch. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
   // In a project without AEP others change what it does and write no page: said from where somebody last looked.
   const seen = !fs.existsSync(path.join(root, '.aep')) && /^(?:- *)?seen: *([0-9a-f]{7,40})\b/mi.exec(page)?.[1];
   const head = seen && ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master'].find((ref) => ask(root, 'rev-parse', '--verify', '-q', ref) !== null);

@@ -11,6 +11,7 @@ desktop or in another project.
 | What | Where |
 | --- | --- |
 | the job's page | `.aep/jobs/<name>.md` |
+| what a feature does; a note | `.aep/features/<area>/`; `.aep/notes/`, in a folder by topic once they are many |
 | tries, downloads, pictures, logs of a job | `.aep/scratch/<job>/` |
 | a work folder | `.aep/worktrees/<job>/` |
 | someone else's project: the same pages as in `.aep/` | `~/.aep/outside/<owner-name>/` |

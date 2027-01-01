@@ -1,5 +1,4 @@
 ---
-area: <a word or two, in the product's own words: Selling. What is measured of the whole: How well>
 iteration: <the one it came in: i3. What came between two: its version, v1.2.1>
 proof: <the test, `test/pay.mjs "both tills"`, or what was tried, where and when>
 ---
@@ -11,7 +10,10 @@ in the code: that is found there.>
 <Only where it holds, a line of its own: "Found, not agreed: <date>" for one nobody asked for. "Broken: <date>, what". "Proposed" for
 a measure that only you want.>
 
-<Each feature is one page, `.aep/features/<short-name>.md`, and only what was accepted or was there before. What the iteration
+<Each feature is one page, `.aep/features/<area>/<short-name>.md`, and only what was accepted or was there before. The folder is its area, and
+no line repeats it: a part of the product as its people would call it, `selling/`, never a part of the code; `how-well/` holds what is measured of the
+whole. One folder deep. What fits none, or a product with a handful, lies right in `features/`. A short name stands once in
+all areas, and a page may move to another. What the iteration
 now brings stands in `finish.md` until it is accepted; then each line becomes a page here. Nobody keeps a list:
 `node "<AEP>/lib/finish.mjs" <folder> --features [area]` writes one.
 

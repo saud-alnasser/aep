@@ -52,7 +52,7 @@ function pages(list) {
     if (row.startsWith('## ')) { area = row.slice(3); continue; }
     if (area === 'iterations' || !row.startsWith('- ')) continue;
     const [, title, said, iteration, proof] = /^- (?:\*\*(.+?)\*\*: )?(.+?)\. ([iv][\d.]+)(?:\. Shown: (.+))?$/.exec(row);
-    all[`.aep/features/${(title ?? said).toLowerCase().replace(/\W+/g, '-')}.md`] = `---\narea: ${area}\niteration: ${iteration}\n${proof ? `proof: ${proof}\n` : ''}---\n# ${title ?? said}\n${title ? `\n${said}\n` : ''}`;
+    all[`.aep/features/${area.toLowerCase().replaceAll(' ', '-')}/${(title ?? said).toLowerCase().replace(/\W+/g, '-')}.md`] = `---\niteration: ${iteration}\n${proof ? `proof: ${proof}\n` : ''}---\n# ${title ?? said}\n${title ? `\n${said}\n` : ''}`;
   }
   return { ...all, '.aep/iterations.md': `# Iterations\n\n${list.split('## iterations\n')[1].trim()}\n` };
 }

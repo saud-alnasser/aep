@@ -89,6 +89,23 @@ test('the features are listed by the program, by area, and what each page says c
   assert.equal(at.run('lib/finish.mjs', {}, [at.root, '--features']).out.trim().split('\n').length, 4);
 });
 
+test('a feature lies in the folder of its area, and one that moves is not lost', () => {
+  const bare = (title) => page('x', title, { iteration: 'i1', proof: 'tried' }).replace(/^area: x\n/m, '');
+  const at = make({ files: { '.aep/features/help.md': bare('Somebody gets help'), '.aep/features/selling/pay.md': bare('A guest pays'), '.aep/features/selling/old.md': page('Money', 'A discount', { proof: 'tried' }), '.aep/features/how-well/fast.md': bare('A sale takes ten seconds'), '.aep/features/selling/deep/no.md': bare('Too deep'), '.aep/project.md': '- check: node -e 0\n' } });
+  assert.match(far(at).out, /3 features \(other 1, selling 2\)/, 'the folder counts, not a line that says otherwise');
+  const list = (...area) => at.run('lib/finish.mjs', {}, [at.root, '--features', ...area]).out.trim().split('\n').map((one) => /features\/(.*)$/.exec(one)[1]);
+  assert.deepEqual(list('how', 'well'), ['how-well/fast.md: A sale takes ten seconds (How well)']);
+  assert.equal(list().length, 4);
+  at.git('switch', '-qc', 'move');
+  const check = () => { at.git('add', '-A'); at.git('commit', '-qm', 'more'); return at.run('lib/check.mjs', {}, [at.root]).out; };
+  fs.mkdirSync(path.join(at.root, '.aep/features/الدفع'));
+  fs.renameSync(path.join(at.root, '.aep/features/selling/pay.md'), path.join(at.root, '.aep/features/الدفع/pay.md'));
+  at.put({ '.aep/features/الدفع/pay.md': bare('A guest pays by card') });
+  assert.doesNotMatch(check(), /before it goes in|is deleted/);
+  fs.rmSync(path.join(at.root, '.aep/features/الدفع/pay.md'));
+  assert.match(check(), /features\/selling\/pay\.md is deleted, and no line of finish\.md says "Changes: A guest pays"/);
+});
+
 test('a feature that would be lost without a word is named with the check, and stops nothing', () => {
   const at = make({ files: { '.aep/finish.md': PAGE, ...LIST, '.aep/iterations.md': DONE, 'test/pay.mjs': '', '.aep/project.md': '- check: node -e 0\n' } });
   at.git('switch', '-qc', 'close');

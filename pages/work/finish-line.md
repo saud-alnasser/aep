@@ -9,8 +9,8 @@ This page says what is true at the end, never how you work or in how many jobs. 
 fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/features.md`:
 
 - `.aep/finish.md`, the iteration now: its goal, its lines, its limits, and what comes later.
-- `.aep/features/<short-name>.md`, a page for each feature it has now, from iterations that were accepted. Nobody keeps a list:
-  `node "<AEP>/lib/finish.mjs" <folder> --features` writes one. Open only those you touch.
+- `.aep/features/<area>/<short-name>.md`, a page for each feature it has now, from iterations that were accepted. Look at the folders first and
+  open only what you touch. Nobody keeps a list: `node "<AEP>/lib/finish.mjs" <folder> --features [area]` writes one.
 - `.aep/iterations.md`, a line for each accepted iteration and the version it went out as.
 
 Agents work from these, the notes and the rules, and write no other spec for themselves. A README, a guide or the description of an
