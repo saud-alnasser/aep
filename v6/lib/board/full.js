@@ -43,10 +43,13 @@ function talk() {
   const put = (text) => {
     const unit = pin ?? its.shot;
     if (film && text && !unit.text) { film.pause(); unit.time = Math.round(film.currentTime * 10) / 10; }
+    its.shot.of = its.card.files[lens.i]?.at;
     change(unit, () => { unit.text = text; });
   };
-  foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'Say something about this moment' : 'Say something, or press a spot', (pin ?? its.unit)?.text ?? '', put, () => {
-    const unit = inFull().unit;
+  foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'Say something about this moment' : 'Say something, or press a spot', (pin ?? its.unit)?.text ?? '', put, async () => {
+    const which = JSON.stringify([its.card.id, lens.i, spotAt]);
+    if (hear) { await hear.stop(); if (!$('full').open || JSON.stringify([current()?.id, lens.i, spotAt]) !== which) return; }
+    const unit = inFull()?.unit;
     if (unit) save(its.card, unit);
     if (spotAt >= 0) point(-1); else $('full').close();
   }));

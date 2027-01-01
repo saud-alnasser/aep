@@ -9,7 +9,7 @@ const MOST = 4000; // bytes that one message into the chat may have
 /**
  * What the person said of each card. Each part of it, the card itself, a picture or a spot on one, is a draft until its arrow is pressed.
  * Then it is `kept`, on a computer without a door `copied`, and at last `sent`. All of it outlives closing and reloading, and none ever
- * lands on another question than its own.
+ * lands on another question than its own. Of a picture `of` says which one it was, by the time it was last changed.
  */
 let told = {};
 const about = (card) => JSON.stringify([card.wants, card.asks?.map((one) => one.text)]);
@@ -24,8 +24,8 @@ const settled = (unit) => filled(unit) && Boolean(unit.how);
 const answered = (card) => Boolean(card.look) && unitsOf(card).some(settled);
 /** What goes with the next message. What was only copied goes again, as nobody knows whether it was ever pasted. */
 const goes = (unit) => filled(unit) && (unit.how === 'kept' || (!door && unit.how === 'copied'));
-/** A change makes a draft of it again, but for what is being said while the eye has moved on. */
-function change(unit, put) { put(unit); if (!hear) unit.how = ''; store(); count(); }
+/** A change makes a draft of it again, but for the last words of what was saved by moving on while talking. */
+function change(unit, put) { put(unit); if (!hear || unit.how !== 'kept') unit.how = ''; store(); count(); }
 /** The arrow: saves one part, or all that was said of a card. */
 function save(card, only) {
   const list = (only ? [only] : unitsOf(card)).filter((unit) => filled(unit) && !unit.how);

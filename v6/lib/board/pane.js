@@ -60,8 +60,8 @@ function pane(card, go = false) {
   unhint(); shut();
   const was = current();
   if (was?.id === card.id) { if (!go) unpane(); return; }
-  // Who talks goes on without pressing anything: what was said is saved.
-  if (was && hear) save(was);
+  // Another card ends the talk. Its last words still go to the one they were said of.
+  hear?.stop();
   const turns = Boolean(paned);
   paned = { id: card.id };
   fillPane(card);
@@ -74,7 +74,6 @@ function pane(card, go = false) {
 }
 function unpane(forget = true) {
   if (!paned) return;
-  if (hear && current()) save(current());
   deliver();
   const back = $('pane').contains(document.activeElement) && cards.get(paned.id)?.el.querySelector('.start');
   paned = null;
@@ -117,19 +116,21 @@ function paneBar(card, list) {
   if (held) requestAnimationFrame(() => its.querySelector(`[data-do="${held}"]`)?.focus({ preventScroll: true }));
   return its;
 }
-/** What is answered shows its dot, and the arrow stands there as long as something is to be saved. */
+/** What is answered shows its dot, and the arrow stands there as long as there is an answer. */
 function count() {
   const card = current(); const whole = $('full').open;
   const go = $(whole ? 'full' : 'pane').querySelector('.send'); const list = asking(); const its = card && saidOf(card);
   if (!card) return;
   const units = whole ? [inFull()?.unit] : unitsOf(card);
-  if (go) go.hidden = !units.some((unit) => filled(unit) && !unit.how);
+  if (go) go.hidden = !units.some(filled);
   $('pane').querySelectorAll('.row .dot').forEach((dot, i) => dot.classList.toggle('has', Boolean(list[i] && answered(list[i]))));
   $('pane').querySelectorAll('.shot').forEach((el, i) => { const shot = its?.shots[card.files[i]?.name]; const has = Boolean(shot && [shot, ...shot.pins].some(settled)); const dot = el.querySelector('.dot'); if (has && !dot) el.append(make('span', '', 'dot has')); else if (!has) dot?.remove(); });
 }
 /** Saves what was said and goes on to the next thing that waits. After the last one all of it is on its way. */
-function onward() {
-  const card = current(); const list = asking(); const rest = unsaid();
+async function onward() {
+  const card = current();
+  if (hear) { await hear.stop(); if (!card || current()?.id !== card.id) return; }
+  const list = asking(); const rest = unsaid();
   if (!card) return;
   save(card);
   if (rest.length) pane(rest.find((one) => list.indexOf(one) > paned.n) ?? rest[0], true); else if (answered(card)) unpane();

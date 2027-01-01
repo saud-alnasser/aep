@@ -1,4 +1,4 @@
-let hear = null; // who listens now: one talk for everything, while the eye moves from thing to thing
+let hear = null; // who listens now. Within one card the talk goes on from picture to spot; another card ends it, as do the arrow, typing, and the stop button
 const split = (text) => text.trim().split(/\s+/).filter(Boolean);
 /** The words go to what is open. After a move those of the next half second still belong to what was left. */
 function listen(first) {
@@ -7,11 +7,15 @@ function listen(first) {
   const settle = () => { clearTimeout(timer); if (!old) return; const was = old; old = null; was.take(rest()); was.end(); cut = split(all).length; };
   const end = (why = '') => { if (over) return; over = true; settle(); if (rest()) port.take(rest()); hear = null; port.end(why); };
   const halt = async () => { try { (await stop)?.(); } catch { /* it has ended */ } };
+  /** At once: what was heard stays as it stands there. */
+  const leave = () => { if (over) return; over = true; clearTimeout(timer); old?.end(); hear = null; port.end(); halt(); };
   hear = {
-    on: false,
+    on: false, ends: false, leave,
+    /** Takes back what was heard. */
+    cancel() { port.undo(); leave(); },
     to(next) { settle(); old = port; port = next; port.draw(); timer = setTimeout(settle, 500); },
     /** Patiently: the last words are still to come in. */
-    async stop() { await Promise.race([halt(), new Promise((go) => setTimeout(go, 1500))]); end(); },
+    async stop() { hear.ends = true; port.ending(); await Promise.race([halt(), new Promise((go) => setTimeout(go, 1500))]); end(); },
   };
   port.draw();
   const on = (text, final = false) => { if (over) return; hear.on = true; if (!text) { port.draw(); return; } all = text; if (final) { (old ?? port).take(rest()); all = ''; cut = 0; } else (old ?? port).hint(rest()); };
@@ -37,7 +41,7 @@ function wave(canvas) {
   return { hit: (by) => { up = Math.min(1, Math.max(up, 0.45) + by); }, end: () => { done = true; } };
 }
 const MIC = '<path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
-/** The box as in the app: type, or press the microphone and talk. The arrow saves, and stands there only while there is something to save. Enter does the same. */
+/** The box as in the app: type, or press the microphone and talk. The arrow saves, and stands there only where there is an answer. Enter does the same. */
 function box(hint, text, put, next) {
   const form = make('form', '', 'say'); const [inside, wrap, acts] = [make('div', '', 'in'), make('div', '', 'wr'), make('div', '', 'acts')];
   const area = make('textarea'); area.rows = 1; area.placeholder = hint; area.setAttribute('aria-label', hint); area.value = text; area.dir = 'auto';
@@ -58,6 +62,7 @@ function box(hint, text, put, next) {
     acts.append(wire, mic, stop);
     // This box as the place where words land: where the cursor is, not only at the end.
     const port = () => {
+      const was = [area.value, area.selectionStart];
       let [before, after, guess] = [area.value.slice(0, area.selectionStart), area.value.slice(area.selectionEnd), ''];
       const moves = wave(wire); let heardAny = false;
       const join = (words) => (!before || /\s$/.test(before) ? words.replace(/^\s+/, '') : words && !/^[\s.,!?;:،؟]/.test(words) ? ` ${words}` : words);
@@ -68,23 +73,25 @@ function box(hint, text, put, next) {
         heard.scrollTop = Math.max(0, caret.offsetTop - heard.clientHeight + 30);
         set();
       };
-      typed = () => { before = area.value.slice(0, area.selectionStart); after = area.value.slice(area.selectionStart); guess = ''; heardAny = false; show(); };
+      typed = () => hear?.leave();
       form.classList.add('live'); why.textContent = '';
       return {
         draw: show,
         hint(words) { if (words.length !== guess.length) moves.hit(0.25 + Math.min(0.4, Math.abs(words.length - guess.length) / 20)); guess = words; heardAny ||= Boolean(words); show(); },
         take(words) { before += join(words); guess = ''; heardAny ||= Boolean(words); show(); },
-        end(text) { moves.end(); typed = null; form.classList.remove('live'); why.textContent = text || ''; if (form.isConnected) { set(); area.scrollTop = area.scrollHeight; } },
+        undo() { area.value = was[0]; area.setSelectionRange(was[1], was[1]); put(was[0]); },
+        ending() { form.classList.add('ending'); },
+        end(text) { moves.end(); typed = null; form.classList.remove('live', 'ending'); why.textContent = text || ''; if (form.isConnected) set(); },
       };
     };
-    form.carry = () => hear?.to(port());
-    mic.onclick = () => { if (hear) return; listen(port()); area.focus({ preventScroll: true }); };
+    form.carry = () => { if (hear && !hear.ends) hear.to(port()); };
+    mic.onclick = async () => { area.focus({ preventScroll: true }); await hear?.stop(); listen(port()); };
     stop.onclick = () => { hear?.stop(); area.focus({ preventScroll: true }); };
   }
   acts.append(go);
   area.oninput = () => { put(area.value); why.textContent = ''; typed?.(); set(); };
   area.onkeydown = (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); next(); } else if (event.key === 'Escape' && hear && !$('full').open) { event.stopPropagation(); hear.stop(); } else if (!area.value && /^[1-9]$/.test(event.key) && !$('full').open && pick(0, Number(event.key) - 1)) event.preventDefault();
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); next(); } else if (event.key === 'Escape' && hear) { event.preventDefault(); event.stopPropagation(); hear.cancel(); } else if (!area.value && /^[1-9]$/.test(event.key) && !$('full').open && pick(0, Number(event.key) - 1)) event.preventDefault();
   };
   form.onsubmit = (event) => { event.preventDefault(); next(); };
   form.onclick = (event) => { if (!event.target.closest('button, textarea')) area.focus(); };
