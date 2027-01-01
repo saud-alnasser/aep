@@ -40,7 +40,7 @@ function robots(box, faces, more, live) {
 function paint(one, fresh) {
   const { el, card } = one;
   const how = mood(card);
-  el.className = `card ${card.state} m-${how}${card.thread ? ` t-${card.thread}` : ''}${card.loose ? ' loose' : ''}${fresh ? ' new' : ''}${one.moved ? ' moved' : ''}${lit && lit !== how ? ' dim' : ''}${paned?.id === card.id ? ' shown' : ''}${twin === card.id ? ` twin ${hue(card)}` : ''}`;
+  el.className = `card ${card.state} m-${how}${card.thread ? ` t-${card.thread}` : ''}${card.loose ? ' loose' : ''}${fresh ? ' new' : ''}${one.moved ? ' moved' : ''}${lit && lit !== how ? ' dim' : ''}${paned?.id === card.id ? ` shown ${hue(card)}` : ''}${twin === card.id ? ` twin ${hue(card)}` : ''}`;
   if (one.how !== how) { one.how = how; const its = sign(how); el.firstChild.replaceWith(its); hints(its, how === 'next' && card.state !== 'next' ? '' : big(SIGN[how][0]) || 'Next'); }
   const set = (at, text) => { if (at.textContent !== text) at.textContent = text; };
   set(one.title, card.title); hints(one.title, card.about, false);

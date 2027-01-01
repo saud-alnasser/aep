@@ -92,7 +92,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 /* where the work goes on, while another one is looked at */
 #road>.live:not(.main) button::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--work);margin-inline-start:6px;vertical-align:1px}
 @media(max-width:560px){#road{--w:46px;--space:8px}#road>.main{flex-basis:132px}.fold button{font-size:12px!important}#road [aria-pressed=false] em{display:none}}
-@media(max-width:360px){#road{--w:32px;--space:6px}#road>.fold{--w:42px}#road>.main{flex-basis:104px}.fold button{font-size:11px!important;letter-spacing:-.02em}}
+@media(max-width:360px){#road{--w:32px;--space:6px}#road>.fold{--w:45px}#road>.main{flex-basis:104px}.fold button{font-size:11px!important;letter-spacing:-.02em}}
 /* the version an iteration becomes: dashed until it is out */
 .tag{display:inline-block;font-size:12px;line-height:16px;padding:0 5px;border-radius:5px;border:1px dashed color-mix(in srgb,var(--mut) 60%,transparent);color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums;transition:background var(--slow),color var(--slow),border-color var(--slow)}
 .tag.out{border:1px solid transparent;background:color-mix(in srgb,var(--done) 14%,transparent);color:var(--done)}
@@ -168,7 +168,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .card :is([data-tip],b,small){position:relative;z-index:1}
 .card:is(.next,.done,.m-off) b{color:var(--mut)}
 .card.m-needs small{color:var(--ask)}
-.card.shown{box-shadow:0 0 0 1.5px var(--ask)}
+.card.shown{box-shadow:0 0 0 1.5px var(--hue,var(--ask))}
 .card.dim{opacity:.28}
 .card:has(.go){cursor:pointer}
 .card.moved::before{content:"";position:absolute;inset-inline-end:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:var(--work);box-shadow:0 0 0 2px var(--lane);z-index:1}
