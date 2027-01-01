@@ -100,7 +100,8 @@ function fillPane(card) {
     const body = make('div', '', 'body');
     if (card.wants) body.append(question(big(card.wants)));
     body.append(...VIEW[card.look](card));
-    const say = box(HINT[card.look], saidOf(card)?.text ?? '', (text) => change(sayOf(card), (its) => { its.text = text; }), onward);
+    hear?.back(card.id);
+    const say = box(card.id, HINT[card.look], saidOf(card)?.text ?? '', (text) => change(sayOf(card), (its) => { its.text = text; }), onward);
     const was = P.querySelector(':scope>.say')?.getBoundingClientRect().height;
     P.querySelectorAll(':scope>:is(.body:not(.ghost),.say)').forEach((its) => its.remove()); P.querySelector('.bar-top').after(body, say);
     if (other) come(body, {}, 'swap');
@@ -169,8 +170,10 @@ function pick(q, i) {
 }
 /** What stands beside goes along with its card: once that waits no more, the next one that does comes, or it closes. */
 function follow() {
-  if (!paned) return;
+  if (!paned) { if ($('full').open) closeFull(); return; }
   const list = asking(); const card = current();
+  // A picture in full goes too, where it is no longer the one that was opened.
+  if ($('full').open && lens.of !== `${card?.id} ${card?.files?.[lens.i]?.name}`) closeFull();
   if (card) fillPane(card); else if (list.length) pane(list[Math.max(0, Math.min(paned.n, list.length - 1))]); else unpane();
 }
 $('pane').onclick = (event) => {

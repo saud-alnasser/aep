@@ -18,6 +18,11 @@ function listen(first) {
     cancel() { port.undo(); leave(); },
     /** What was heard so far has its place; the next words are new ones. */
     hold() { settle(); cut = split(all).length; },
+    get of() { return port.of; },
+    /** The box of something that is talked of, or was a moment ago, is made anew: what was heard so far has its place before that. */
+    back(of) { if (port.of === of || old?.of === of) hear.hold(); },
+    /** The same thing in a new box: the talk goes on there, also where it is just ending. */
+    again(next) { port.end(); port = next; port.draw(); if (hear.ends) port.ending(); },
     to(next) { settle(); old = port; port = next; port.draw(); timer = setTimeout(settle, 500); },
     /** Patiently: the last words are still to come in. */
     stop: () => hear.ends ??= (async () => { port.ending(); await Promise.race([halt(), new Promise((go) => setTimeout(go, 2500))]); end(); })(),
@@ -56,8 +61,8 @@ function wave(canvas, on) {
 const MIC = '<path class="cap" d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
 /** What turns on the arrow of a phone while the last words come in. */
 const rays = () => draw(Array.from({ length: 8 }, (_, i) => `<path d="M12 3.5v4" opacity="${0.25 + 0.75 * i / 7}" transform="rotate(${i * 45} 12 12)"/>`).join(''), 24, 'rays');
-/** The box as in the app: type, or press the microphone and talk, or both: the words come in where the cursor is. What is not certain yet is slanted. The arrow saves, and stands there only where there is an answer. Enter does the same. */
-function box(hint, text, put, next) {
+/** The box as in the app: type, or press the microphone and talk, or both: the words come in where the cursor is. What is not certain yet is slanted. The arrow saves, and stands there only where there is an answer. Enter does the same. `of` names what it is about. */
+function box(of, hint, text, put, next) {
   const form = make('form', '', 'say'); const [inside, wrap, acts] = [make('div', '', 'in'), make('div', '', 'wr'), make('div', '', 'acts')];
   const area = make('textarea'); area.rows = 1; area.placeholder = hint; area.setAttribute('aria-label', hint); area.value = text; area.dir = 'auto';
   const heard = make('div', '', 'hears'); const why = make('span', '', 'why'); why.setAttribute('role', 'status');
@@ -117,7 +122,7 @@ function box(hint, text, put, next) {
       moved = () => { if (area.selectionStart === area.selectionEnd && area.selectionEnd !== (before + join(guess)).length) typed(); };
       form.classList.add('live'); mic.classList.toggle('on', Boolean(was[0].trim())); why.textContent = '';
       return {
-        draw: show,
+        of, draw: show,
         hint(words) { if (words.length !== guess.length) moves.hit(0.2 + Math.min(0.4, Math.abs(words.length - guess.length) / 20)); if (words.trim()) { soft = null; said = true; } guess = words; show(); },
         take(words) { said ||= Boolean(words); before += join(words); guess = ''; soft = null; show(); },
         undo() { area.value = was[0]; area.setSelectionRange(was[1], was[1]); put(was[0]); },
@@ -127,7 +132,7 @@ function box(hint, text, put, next) {
         end(text) { over = true; moves.end(); typed = moved = null; form.classList.remove('live', 'closing', 'join', 'busy', 'words'); mic.classList.remove('on'); names(mic, 'Dictate'); why.textContent = text || ''; if (form.isConnected) { set(); area.scrollTop = area.scrollHeight; } },
       };
     };
-    form.carry = () => { if (hear && !hear.ends) hear.to(port()); };
+    form.carry = () => { hear?.back(of); if (hear?.of === of) hear.again(port()); else if (hear && !hear.ends) hear.to(port()); };
     mic.onclick = async () => { if (hear && !hear.on) { hear.leave(); return; } if (!hand.matches) area.focus({ preventScroll: true }); await hear?.stop(); listen(port()); };
     stop.onclick = () => { hear?.stop(); if (!hand.matches) area.focus({ preventScroll: true }); };
   }
