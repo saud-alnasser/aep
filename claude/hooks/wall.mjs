@@ -19,6 +19,8 @@ if (!isMainThread) {
     const line = input.tool_input?.command;
     const { MAY, onlyReads } = await import('../../lib/quick.mjs');
     if (line === undefined || (!onlyReads(line) && MAY.test(line))) {
+      // Windows would start a `git.exe` that lies in the project. Only here it counts: a thread has but a copy of these.
+      process.env.NoDefaultCurrentDirectoryInExePath = '1';
       const its = new Worker(new URL(import.meta.url), { workerData: input });
       // Before Claude Code gives up on this hook, and would let the command go.
       setTimeout(() => say('deny', SLOW), process.env.AEP_TEST_ROOT && Number(process.env.AEP_WALL_MS) || 25_000).unref();

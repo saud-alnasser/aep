@@ -30,7 +30,7 @@ Repairs, and two things asked for: fewer questions, and no work that nobody sees
 
 **The stops**
 
-- **A stop that couldn't look no longer lets the command through.** Too slow, it holds the line and says so; broken, Claude Code asks you. It is faster, too: what a build
+- **A stop that couldn't look no longer lets the command through.** Too slow, it holds the line and says so; broken, or Git can't say what is saved, Claude Code asks you. It is faster, too: what a build
   makes again is no longer searched.
 - **A question is one plain sentence** with a short mark, and the details stand below it. Your yes to it in a project's own chat is enough, once, also after you said yes to other things.
   One message may hold several such questions.

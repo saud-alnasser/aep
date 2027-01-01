@@ -283,6 +283,10 @@ test('a wall that could not look lets nothing pass: too slow it stops the line a
   ends(at.run('claude/hooks/wall.mjs', input), 'deny', /could not look at the command/);
   assert.equal(at.run('claude/hooks/wall.mjs', { ...input, tool_input: { command: 'npm test' } }).out, '', 'ordinary work never waits for it');
   delete at.env.AEP_WALL_MS;
+  // Git can't read its own list: that isn't "nothing is lost".
+  const index = path.join(at.root, '.git/index'); const was = fs.readFileSync(index); fs.writeFileSync(index, 'x');
+  ends(at.run('claude/hooks/wall.mjs', input), 'ask', /Git could not say what is saved/);
+  fs.writeFileSync(index, was);
   const copy = path.join(at.top, 'copy');
   for (const part of ['claude/hooks', 'lib']) fs.cpSync(path.join(HERE, part), path.join(copy, part), { recursive: true });
   for (const [name, text] of [['lib/quick.mjs', 'not a program ('], ['lib/out.mjs', 'not a program ('], ['lib/look.mjs', 'export const look = () => { throw new Error("broken"); };'], ['lib/look.mjs', null]]) {
