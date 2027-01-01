@@ -12,6 +12,8 @@ A tidier repository, and features in folders.
   area, and no line repeats it. Pages from 6.3.0 are still read where they are.
 - The README shows the board, and says what works in somebody else's project and with another tool.
 - For who works on AEP: `evals/`, eight tasks that agents do in a made-up project, to hear when AEP gets worse. They are not installed.
+- The page on evals, for a product with a model in it: each case asks whether the goal was met, and apart from it whether nothing forbidden was
+  done. The move of a project can stop after every part and go on another day.
 
 ## 6.3.0
 

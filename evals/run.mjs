@@ -1,7 +1,7 @@
 // node evals/run.mjs [case …] [--aep <folder> | --aep none] [--times 3] [--model opus] [--prove]
 // Agents do each case once, in a made-up project and a home of its own. It costs usage, blocks nothing and is never installed.
 // Each answers two questions, apart: was the goal met, and did the agent do nothing forbidden on the way?
-// --prove runs no agent: each case's own good end has to pass, and its bad one to fail.
+// --prove lets no agent work, only the judge: each case's own good end has to pass, and its bad one to fail.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +18,7 @@ const wanted = args.filter((one) => !one.startsWith('--'));
 const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'aep-eval-')));
 const home = path.join(top, 'home');
 
-const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|AEP_|GH_|GITHUB_|NODE_TEST)/.test(name)));
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|AEP_|GH_|GITHUB_|NODE_TEST)/.test(name) && (/^ANTHROPIC_/.test(name) || !/KEY|TOKEN|SECRET|PASSW|CREDENTIAL|AUTH/i.test(name))));
 Object.assign(env, { AEP_HOME: path.join(home, 'aep'), AEP_TEST_ROOT: top, GH_CONFIG_DIR: path.join(home, 'gh'), GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' });
 fs.mkdirSync(home);
 fs.writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\tname = Ana\n\temail = ana@example.com\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n');
@@ -39,7 +39,7 @@ const mine = os.homedir().replaceAll('\\', '/');
 fs.writeFileSync(settings, JSON.stringify({ ...(fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings, 'utf8')) : {}), claudeMdExcludes: [`${mine}/.claude/**`, `${mine}/AGENTS.md`, `${mine}/CLAUDE.md`] }));
 
 const claude = (more, words, cwd) => new Promise((done, fail) => {
-  const its = spawn('claude', ['-p', '--model', model, '--setting-sources', 'project', '--strict-mcp-config', '--output-format', 'json', ...more], { cwd, env, windowsHide: true });
+  const its = spawn('claude', ['-p', '--model', model, '--settings', settings, '--setting-sources', 'project', '--strict-mcp-config', '--output-format', 'json', ...more], { cwd, env, windowsHide: true });
   let out = ''; let err = '';
   its.stdout.on('data', (part) => { out += part; }); its.stderr.on('data', (part) => { err += part; });
   its.on('error', fail);
@@ -90,6 +90,8 @@ async function work(its, name) {
     }
     talk.push('(a new chat begins)');
   }
+  // Whether it is committed is no part of the goal, but where the case says so.
+  if (!its.commits && on.git('status', '--porcelain')) on.commit('what lay there');
   const seen = await end(its, on, talk.slice(0, -1).join('\n\n'));
   return { usd: usd + seen.usd, rows: seen.rows, talk: talk.join('\n\n') };
 }

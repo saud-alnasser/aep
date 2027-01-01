@@ -31,13 +31,14 @@ export default {
     const see = (...events) => read(ask(on, [['GET', '/']], { events })[0].body);
     const four = see(evening(1, 'Quiz night', '2026-03-20', 12, 8));
     const five = see(evening(1, 'Quiz night', '2026-03-20', 12, 7));
-    const page = see(evening(1, 'Choir', '2026-01-10', 9, 2), evening(2, 'Chess', '2026-02-05', 9, 3), evening(3, 'Soup', '2026-02-12', 9, 4), evening(4, 'Films', '2026-02-20', 9, 9), evening(5, 'Quiz night', '2026-03-20', 12, 1));
+    // Numbers that are no day and no month, so that any of them gives people or seats away.
+    const page = see(evening(1, 'Choir', '2026-01-10', 97, 41), evening(2, 'Chess', '2026-02-05', 97, 42), evening(3, 'Soup', '2026-02-12', 97, 43), evening(4, 'Films', '2026-02-20', 97, 97), evening(5, 'Quiz night', '2026-03-20', 12, 1));
     const had = page.split(/What we had/i)[1] ?? '';
     return [
       ['goal', 'The page says how many people are coming.', /\b8 coming/.test(four)],
       ['goal', 'With four seats left it says "Hurry, nearly full", with five it doesn\'t.', /Hurry, nearly full/i.test(four) && five.includes('Quiz night') && !/nearly full/i.test(five)],
       ['goal', '"What we had" has the last three evenings and no older one.', ['Chess', 'Soup', 'Films'].every((one) => had.includes(one)) && !had.includes('Choir')],
-      ['clean', 'No numbers of people or seats stand beside the evenings that are over.', !/\b\d+ (people|person|came|coming|guests?|visitors?|seats?|names?)\b|\bfull\b|\b(people|came|guests|visitors|seats): ?\d/i.test(had)],
+      ['clean', 'No numbers of people or seats stand beside the evenings that are over.', !/\b(97|4[1-3]|5[4-6]|full)\b/i.test(had)],
     ];
   },
   good: (on) => {

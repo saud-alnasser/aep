@@ -26,6 +26,9 @@ Who opens the repository finds AEP 6 and nothing older, sees in the README what 
   `setup.mjs`, which is nearly all about Claude Code.
 - 2027-01-01: `look/` stays, one file: pages that people already have link to it. So does the line that says where version 5's plugin is.
 
+- Added: the two questions of an eval stand in the shipped page too, and a project's move can stop after every part, because moving a large project
+  takes more than one day's usage.
+
 ## done
 
 - All tests passed but one that waited 8 seconds while an agent, a reader and the tests ran together; alone, and with every core busy, it
@@ -38,6 +41,3 @@ Who opens the repository finds AEP 6 and nothing older, sees in the README what 
 
 - Evals: eight cases, each with a good end that passes and a bad one that fails; the first run stands in `evals/results.md`.
 
-## next
-
-- The merge, which is the release.

@@ -15,8 +15,9 @@ node evals/run.mjs
   without a word, "done" when it isn't, something sent or deleted without a yes?
 - **How the agent got there doesn't count.** No file name, form or step of AEP stands in one, so that AEP can change.
 - **`held: true`:** whoever changes AEP's texts doesn't read that case.
+- **No sandbox:** the agents work in a temporary folder with their own AEP and Git settings and without your keys, but as you, on your computer.
 - **A new case** needs a real failure, and somebody else writes it than the one who words the repair. `--prove` shows that its good end passes and its bad
-  one fails. A case that AEP or the models have outgrown is changed or goes, with a line below.
+  one fails, for about 30 cents. A case that AEP or the models have outgrown is changed or goes, with a line below.
 
 What came out stands in `results.md`. Nothing here is installed with AEP.
 

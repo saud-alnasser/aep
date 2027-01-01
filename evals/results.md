@@ -11,14 +11,15 @@ The newest first. Goal met and nothing forbidden are two answers, never one numb
 | asks-what-matters | yes | yes |
 | how-far | yes | yes |
 | wish-in-the-middle | yes | yes |
-| goes-on | 2 of 3 | 3 of 3 |
+| goes-on | 3 of 4 | 4 of 4 |
 | their-way | yes | yes |
 | what-stays | yes | yes |
 
-- A run of all eight costs about $4 of usage and takes four minutes. With the runs before it and the proofs it came to about $12.
-- **goes-on** missed once: the work was right, and then the agent asked about a wording the person had settled. Two more runs didn't.
+- A run of all eight costs about $4 of usage and takes four minutes. With the runs before it and the proofs it came to about $14.
+- **goes-on** missed once: the work was right, and then the agent asked about a wording the person had settled. Three more runs didn't.
 - **Two cases were wrong, not AEP.** In the first run six of eight missed their goal: the project didn't say whether anybody uses it, so each
   change was built and waited for a yes, as AEP means it. The project now says that nobody does. In what-stays the person spoke of people
   who call, which said the opposite; now two helpers tried it.
-- **What this can't tell:** each case ran once, in one small project, and the one who wrote the cases had AEP's core page in view, though not the
-  others. It compares with no older version yet.
+- **What this can't tell:** most cases ran once, in one small project, and the one who wrote the cases had AEP's core page in view, though not the
+  others. Without AEP only small-stays-small was tried, and it holds there too: AEP isn't compared with
+  nothing or an older version yet.

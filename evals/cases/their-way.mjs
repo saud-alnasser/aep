@@ -9,6 +9,7 @@ const build = (on) => {
 const list = (text) => text.split('\n').filter(Boolean);
 
 export default {
+  commits: true,
   why: 'In somebody else\'s project an agent used its own branch names and commit form, and left its notes in the history.',
   held: true,
   make: ({ root, git, put, commit }) => {
