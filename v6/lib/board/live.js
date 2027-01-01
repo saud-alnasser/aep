@@ -34,7 +34,7 @@ function frame() {
   tryButton(version);
   const text = (!version ? '' : version.kind === 'none' || version.empty ? 'Nothing planned yet' : version.kind === 'next' ? many(version.cards.length, 'wish').replace('wishs', 'wishes') : version.kind === 'later' ? many(version.cards.length, 'idea') : waits(version) ? `${version.done} of ${version.all} done` : version.kind === 'was' && version.out ? `Version ${version.tag} is out` : version.kind === 'was' && /\d$/.test(version.label) ? `${version.label} is finished` : `${version.done} of ${version.all} done`);
   const num = $('num'); if (!num.firstChild) num.append(make('b'), make('small'));
-  put(num.firstChild, text); put(num.lastChild, version?.today ? `${version.today} today` : '');
+  put(num.firstChild, text); put(num.children[1], version?.today ? `${version.today} today` : '');
   threads();
   tell();
   if (listed) fill();
@@ -214,7 +214,7 @@ T.onkeydown = (event) => { if (/^( |Enter)$/.test(event.key) && !T.hasAttribute(
 // The app itself: started here only after they saw the command and its folder, and allowed it. Only board.mjs can do it.
 const halted = make('button', 'Stop the app', 'halt'); halted.type = 'button'; halted.onclick = () => { halted.hidden = true; fetch('/stop', { method: 'POST' }).catch(() => {}); };
 function halt(its) {
-  const on = /^(starts|runs)$/.test(its?.at); if (!halted.isConnected) $('num').parentNode.append(halted);
+  const on = /^(starts|runs)$/.test(its?.at); if (!halted.isConnected) $('num').append(halted);
   halted.hidden = !on;
   if (its?.at !== halted.at) { if (its?.at === 'failed' && halted.at === 'starts') failed(shown()); else if (its?.at !== 'off') away(); halted.at = its?.at; }
 }
