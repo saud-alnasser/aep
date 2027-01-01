@@ -35,7 +35,10 @@ asked. Before an iteration closes, the product is held against the lists. Each l
 a tick without a proof, or whose test is gone, is "not known". It doesn't run the tests, and the look at the product can't see how
 something behaves inside a page or a command that is listed. Others who change the project without AEP write nothing: their
 changes are laid against the lists (`pages/work/with-others.md`). A project on its way is brought there by `pages/work/half-built.md`.
-*TRIED*
+*Tried against 6.2 on ten invented products, one to three runs each, the person played by another model. It agreed the lines first,
+kept what wasn't agreed out of the version, said truthfully how far things were and asked before it called one accepted. Hidden and lost
+features, teams and a list of sixteen wishes 6.2 handled too. A small fix costs the same, larger work about a fifth to a half more, a
+rough idea up to twice as much, for more of it built. Not tried: real people, and a product over months.*
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
 and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of
