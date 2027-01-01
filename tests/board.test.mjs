@@ -382,6 +382,14 @@ test('a card says what it is about in the words of its line, and nothing where t
   assert.deepEqual(at.see().loose.map((one) => [one.title, one.about, one.jobs]).sort(), [['A chore', 'The photos are smaller, so the shop opens faster.', 1], ['Another', undefined, 1]]);
 });
 
+test('the board says how far along the whole project is, and never guesses it', async () => {
+  const at = await shop({ '.aep/project.md': '- stage: beta since 2027-01-03; voice: pre-alpha\n' });
+  const says = (text) => { at.put({ '.aep/project.md': text }); return at.see().stage; };
+  assert.equal(at.see().stage, 'beta');
+  for (const [line, want] of [['- stage: Pre-alpha', 'pre-alpha'], ['- stage: alpha (a few friends)', 'alpha'], ['stage: production, since 2026', 'production'], ['- stage: live since 2026-01-01', 'live'], ['- stage: <pre-alpha, alpha, beta or production>', null], ['- what: a shop on stage: beta', null], ['', null]]) assert.equal(says(`${line}\n`), want, line);
+  fs.rmSync(path.join(at.root, '.aep/project.md')); assert.equal(at.see().stage, null);
+});
+
 test('the play button opens the iteration that is looked at, that very state or nothing', async () => {
   const at = await shop({ 'shop.html': '', 'old/shop.html': '', '.aep/project.md': '- try: shop.html\n' });
   const of = (name) => { const its = at.see().iterations.find((one) => one.name === name); return its.tries ? its.tries.url ?? path.relative(at.root, its.tries.file).replace(/\\/g, '/') : its.how ? { how: its.how } : its.cant; };

@@ -39,7 +39,7 @@ function beside(seed, dice) {
   const world = { now: 9, list: [], loose: 0 };
   const keep = () => localStorage.setItem('marks', JSON.stringify([marks, sent]));
   [window.marks, window.sent] = JSON.parse(localStorage.getItem('marks') ?? '[[],""]');
-  const state = () => ({ id: 'shop', name: 'Bakery shop', computer: 'here', current: String(world.now), iterations: world.list, loose: world.free });
+  const state = () => ({ id: 'shop', name: 'Bakery shop', stage: 'beta', computer: 'here', current: String(world.now), iterations: world.list, loose: world.free });
   world.list = Array.from({ length: 13 }, (_, i) => iteration(i + 1, world.now)); world.free = ['f1', 'f2'].map(card);
   window.shake = (most) => {
     const now = world.list.find((one) => one.name === String(world.now)); const roll = next();
@@ -149,6 +149,29 @@ async function wild(t, touch) {
 
 test('whatever is pressed, typed or changed on the page, nothing breaks, each card has its place and no answer is lost', (t) => wild(t, false));
 test('the same by touch, on a phone', (t) => wild(t, true));
+
+test('the stage stands beside the name: never cut, the same for each iteration, and its label on one line', async (t) => {
+  const at = toy({ files: {} }); const its = await browser({ width: 390, height: 844 });
+  if (!its) { at.away(); t.skip('no browser on this computer'); return; }
+  const server = spawn(process.execPath, [path.join(HERE, 'board.mjs'), at.root, '--here'], { env: { ...at.env, AEP_OPENED: path.join(at.top, 'opened') } });
+  try {
+    const url = await new Promise((done) => { server.stdout.on('data', (text) => { const found = /http\S+/.exec(text); if (found) done(found[0]); }); });
+    await its.send('Page.navigate', { url });
+    for (let i = 0; i < 100 && !(await its.run('typeof S !== "undefined" && Boolean(S)').catch(() => false)); i += 1) await new Promise((done) => setTimeout(done, 100));
+    const one = (n) => ({ name: `i${n}`, label: `Iteration ${n}`, kind: n === 1 ? 'was' : 'now', out: n === 1, tag: `${n}.0.0`, all: 1, done: 0, cards: [{ id: `c${n}`, title: 'A line', col: 0, state: 'next', say: '' }] });
+    const shows = (more) => its.run(`take(${JSON.stringify({ id: 'x', name: 'Bakery shop', computer: 'here', current: 'i2', loose: [], iterations: [one(1), one(2)], ...more })}); (() => { const el = $('stage'); const h = document.querySelector('h1'); return [el.hidden ? null : el.textContent, el.classList.contains('plan'), el.dataset.tip, clipped(h), clipped(el) || el.getBoundingClientRect().right > innerWidth]; })()`);
+    const BETA = ['Beta', false, 'People begin to rely on it, faults go first'];
+    assert.deepEqual(await shows({ stage: 'beta' }), [...BETA, false, false]);
+    assert.deepEqual(await shows({ stage: 'beta', name: 'Bakery shop for the whole neighbourhood and beyond' }), [...BETA, true, false]);
+    assert.equal(await its.run(`document.querySelector('#road [aria-pressed=false]').click(); $('stage').textContent`), 'Beta');
+    assert.deepEqual(await shows({ stage: null }), ['No stage yet', true, 'Nobody set it, so it is treated like production', false, false]);
+    assert.deepEqual((await shows({ stage: 'live' })).slice(0, 2), ['Live', false]);
+    assert.equal((await shows({}))[0], null, 'sent by an older AEP: nothing is claimed');
+    await shows({ stage: 'beta' });
+    assert.deepEqual(await its.run(`new Promise((done) => { hint($('stage'), 0); setTimeout(() => done([$('tip').textContent, $('tip').offsetHeight]), 600); })`), [BETA[2], 24]);
+    assert.deepEqual(its.errors, []);
+  } finally { server.kill(); await its.end(); at.away(); }
+});
 
 test('a whole round on the open page: a job begins, needs the person, goes in, the iteration is accepted, a feature goes, the next begins', async (t) => {
   const PAGE = (n, lines, next = '') => `# Bakery shop: iteration ${n}, for the street\n\n- agreed: 2027-01-03, ${lines.length} lines\n\n## must\n\n${lines.map((one) => `- ${one}\n`).join('')}\n## next\n\n${next}`;

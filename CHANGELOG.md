@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.3.2
+
+- **The board shows how far along the project is,** as a badge beside its name: pre-alpha, alpha, beta or production, as `stage:` in
+  `.aep/project.md` says. Point at it, or hold it, for what that means. Where nothing is written it says "No stage yet".
+- A longer label on the board no longer breaks into two lines in a box that has room for one.
+
 ## 6.3.1
 
 A tidier repository, and features in folders.
