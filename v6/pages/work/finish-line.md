@@ -25,8 +25,10 @@ A small fix or a try-out touches neither.
    - *You add it yourself* when a user would expect it, it fits goal and limits, it is small, and it brings no new
      cost, permission, data about people or outside service. Each stands under "I added", with its reason.
    - *You ask* when it is a gimmick, nice to have, outside the goal or large, or brings one of those four.
-4. **They agree to the lines,** yours among them, before the rest is built. This version exact, the next one
-   rough, someday a list. Small enough to try soon: the least that is whole for its users.
+4. **They see the lines and agree to them before they are built:** all of this version, yours under "I added", and
+   what you leave out, short, in one message that ends with the question whether that is it. Their answers to your questions aren't
+   that yes yet; only the piece of point 2 may come before it. This version exact, the next one rough, someday a list.
+   Small enough to try soon: the least that is whole for its users.
 
 What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
 

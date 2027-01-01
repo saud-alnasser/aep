@@ -26,7 +26,7 @@ what it lets through is not a yes. Only its setup changes AEP's own files, never
 
 **Whatever changes a project's files gets its own work folder and branch,** a small fix too:
 `git worktree add -b <job>
-.aep/worktrees/<job> <main branch>`. Work in it without moving in: `git -C <folder> …`, and all else
+.aep/worktrees/<job> <main branch>`. Work in it from outside: `git -C <folder> …`, and all else
 in brackets, `(cd <folder> && npm test)`.
 
 **A small fix:** do it. One question at most, only if the answer changes the result.
@@ -36,21 +36,20 @@ it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, what this version must do, as
-agreed, and what comes later; `.aep/features.md`, what it does already. A wish, a new order
-or "how far?": `work/finish-line.md`. A small fix or a try-out touches neither.
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, what this version must do and what comes later; `.aep/features.md`, what it does already. A wish, a new order
+or "how far?": `work/finish-line.md`. A small fix or try-out touches neither.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
 `worktrees` and `~/.aep/held` you clear without asking. The
 simplest code that does what was asked. A small part that clearly belongs and was forgotten comes along, and
-you say so; a feature of your own idea doesn't. A small clean-up close by is welcome in their own project, in its own commit.
+you say so; your own new idea doesn't. A small clean-up close by is welcome in their own project, in its own commit.
 
 **New or large work begins with their answers.** Look up what you can, then ask only for gaps that would change the result, three at a time at most, each in plain words with what you
-would do, never about technique; "you decide" is an answer. Say back in the chat goal, limits and proof, and in a line
-the way there and what they will see when; then start.
+would do, never on technique; "you decide" is an answer. Say back in the chat goal, limits and proof, and in a line
+the way there and what they will see when; then start, a version once they agreed to its lines.
 
 **Proof** is what you ran and what came out; what a person can see, in the running
-app. Before the last commit, lay the finished files beside each rule of what you touched. Say what you did not check, and which rule you left and why.
+app. Before the last commit, lay the files beside each rule of what you touched. Say what you didn't check, and which rule you left and why.
 Keep the project and its checks fast.
 
 **A new test has been seen failing:** before the code, or with the feature broken on purpose. It checks
