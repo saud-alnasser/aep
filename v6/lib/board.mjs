@@ -9,7 +9,7 @@ import { ended } from './check.mjs';
 import { counted, lacks, named, outside, parts } from './finish.mjs';
 import { anew, ask, isMain, project } from './git.mjs';
 import { home } from './places.mjs';
-import { jobs as jobsOf, key, newest, pagesIn, talk } from './record.mjs';
+import { folders, jobs as jobsOf, key, newest, pagesIn, talk } from './record.mjs';
 
 const stat = (file) => fs.statSync(file, { throwIfNoEntry: false });
 const mark = (file) => { const its = stat(file); return its ? `${its.mtimeMs}/${its.size}` : '-'; };
@@ -32,7 +32,16 @@ export const hasLine = (root) => homes(root).some((one) => fs.existsSync(path.jo
 // What a chat and its helpers did, from Claude Code's own record of them.
 
 const TREE = /\.(?:aep|claude)[\\/]+worktrees[\\/]+([\w-](?:[\w.-]*[\w-])?)/g;
-const treesIn = (text) => [...text.matchAll(TREE)].map(([, name]) => name);
+/** The work folders that stand anywhere else, each with the ways in which a command may name it. */
+const others = (root, all = folders(root)) => all.slice(1).filter((one) => !one.match(TREE)).map((folder) => ({ folder, name: path.basename(folder), ways: [key(folder), path.relative(root, folder).replaceAll('\\', '/')].filter((way) => way.includes('/')).map((way) => (process.platform === 'win32' ? way.toLowerCase() : way)) }));
+/** The work folders that a text names, in its order: by name where AEP and Claude Code put theirs, else whole. */
+function treesIn(text, rest = []) {
+  const flat = text.replace(/\\+/g, '/').replace(process.platform === 'win32' ? /(^|[\s"'=(;&|])\/([a-z])\//gi : /$^/, '$1$2:/');
+  const found = [...flat.matchAll(TREE)].map((one) => [one.index, one[1]]);
+  const low = rest.length && process.platform === 'win32' ? flat.toLowerCase() : flat;
+  for (const { folder, ways } of rest) for (const way of ways) { const at = low.lastIndexOf(way); if (at >= 0 && !/[\w.-]/.test(low[at + way.length] ?? '')) { found.push([at, folder]); break; } }
+  return found.sort((a, b) => a[0] - b[0]).map(([, one]) => one);
+}
 const DOES = /"name":"(?:Write|Edit|MultiEdit|NotebookEdit|WebSearch|WebFetch)"|\bgit\b[^|;&]* commit\b/;
 const words = (one) => (typeof one.message?.content === 'string' ? one.message.content : (one.message?.content ?? []).map((its) => its.text ?? '').join('\n'));
 
@@ -45,14 +54,18 @@ function acting(name, command) {
   return /^(git (-C \S+ )?(diff|show|log)|diff|fc)\b/.test(word) ? 'compare' : /^(cat|head|tail|less|sed -n|grep|rg|ls|find|wc|Get-Content|Get-ChildItem|Select-String)\b/.test(word) ? 'read' : 'run';
 }
 
-/** The job that is worked on in a work folder: the one of its name, or the only page that is new there. */
+/** The job that is worked on in a work folder: the one of its name, or the only page that is new there or says something else than main's. */
 function jobIn(root, tree) {
   const pages = (at) => ['jobs', 'jobs/done'].flatMap((one) => names(path.join(at, '.aep', one))).filter((one) => one.endsWith('.md'));
-  const folder = ['.aep', '.claude'].map((one) => path.join(root, one, 'worktrees', tree)).find((one) => fs.existsSync(one));
+  const folder = path.isAbsolute(tree) ? tree : ['.aep', '.claude'].map((one) => path.join(root, one, 'worktrees', tree)).find((one) => fs.existsSync(one));
+  const name = path.basename(tree);
   const there = folder ? pages(folder) : [];
   const old = pages(root);
+  if (there.includes(`${name}.md`) || old.includes(`${name}.md`)) return name;
+  const text = (at, one) => ['jobs', 'jobs/done'].map((where) => { try { return fs.readFileSync(path.join(at, '.aep', where, one), 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } }).find((its) => its !== null);
   const fresh = there.filter((one) => !old.includes(one));
-  return !there.includes(`${tree}.md`) && !old.includes(`${tree}.md`) && fresh.length === 1 ? fresh[0].slice(0, -3) : tree;
+  const its = fresh.length ? fresh : there.filter((one) => text(folder, one) !== text(root, one));
+  return its.length === 1 ? its[0].slice(0, -3) : name;
 }
 
 /** What Claude asks with its own question card: each question with its options, and the one it recommends. */
@@ -70,6 +83,7 @@ function asked(input) {
  * read one, `made` whose work folder it set up, `prs` it opened, and how its talk stands.
  */
 export function follow(root, file, from = 0) {
+  const rest = others(root);
   const its = { to: stat(file)?.size ?? from, jobs: [], last: null, named: null, made: [], prs: {}, does: null, act: null, talk: null };
   const opened = {};
   let prompt = null;
@@ -77,7 +91,7 @@ export function follow(root, file, from = 0) {
   const add = (list, name) => { if (!list.includes(name)) list.push(name); };
   for (const line of its.to > from ? newest(file, from) : []) {
     const talks = /"type":"(user|assistant)"/.test(line);
-    const one = (first || (talks && (!its.talk || /worktrees[\\/]|jobs[\\/]|\/pull\/\d|pull_request/.test(line) || (!its.does && DOES.test(line)) || (!its.act && line.includes('"type":"tool_use"'))))) ? parsed(line) : null;
+    const one = (first || (talks && (!its.talk || /worktrees[\\/]|jobs[\\/]|\/pull\/\d|pull_request/.test(line) || rest.some((one) => line.includes(one.name)) || (!its.does && DOES.test(line)) || (!its.act && line.includes('"type":"tool_use"'))))) ? parsed(line) : null;
     // The last line may be half written: it is read again when it is whole.
     if (first && !one) its.to -= Buffer.byteLength(line);
     first = false;
@@ -103,9 +117,9 @@ export function follow(root, file, from = 0) {
       its.does ??= /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(part.name) || /\bgit\b[^|;&]* commit\b/.test(part.input?.command ?? '') ? 'build' : /^Web(Search|Fetch)$/.test(part.name) ? 'research' : null;
       const command = String(part.input?.command ?? '');
       its.act ??= acting(part.name, command);
-      const trees = /^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell)$/.test(part.name) ? treesIn(command || String(part.input?.file_path ?? '')) : [];
+      const trees = /^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell)$/.test(part.name) ? treesIn(command || String(part.input?.file_path ?? ''), rest) : [];
       // A command in the folder where the chat stands.
-      if (!trees.length && command) trees.push(...treesIn(one.cwd ?? ''));
+      if (!trees.length && command) trees.push(...treesIn(one.cwd ?? '', rest));
       const jobs = [...new Set(trees)].map((tree) => jobIn(root, tree));
       jobs.forEach((job) => add(its.jobs, job));
       if (jobs.length) its.last ??= jobs.at(-1);
@@ -116,7 +130,7 @@ export function follow(root, file, from = 0) {
     if (one.type === 'user' && one.isSidechain && words(one)) prompt = words(one);
   }
   // A helper that has done nothing yet: the folder its task names.
-  const told = [...new Set(treesIn(prompt ?? ''))].map((tree) => jobIn(root, tree));
+  const told = [...new Set(treesIn(prompt ?? '', rest))].map((tree) => jobIn(root, tree));
   if (!its.jobs.length && told.length === 1) its.named ??= told[0];
   return its;
 }
@@ -261,6 +275,7 @@ export function board(from, clean = (text) => text) {
   const kept = new Map(); // what was read, by file
   const lasting = new Map(); // since when a line is where it is, where that was seen
   let before = null;
+  let early = false; // the finish line came from the server's main: what its lines name as proof isn't here yet
   let pages = null; // the two pages as they were last whole
   let chats = new Map();
   let logged = null;
@@ -275,19 +290,38 @@ export function board(from, clean = (text) => text) {
   };
   const read = (file) => once(file, mark(file), () => { try { return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } });
 
+  /** The commit of a branch, from Git's own files. */
+  const ref = (store, name) => (read(path.join(store, name)) ?? '').trim() || new RegExp(`^(\\w+) ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').exec(read(path.join(store, 'packed-refs')) ?? '')?.[1] || null;
+  /** What main holds on the server and was fetched, but isn't brought in here yet, as the texts of both pages; null where there is no such thing.
+   * Without it a card would go back once its folder is gone, and come again with the next pull. */
+  function fetched(its, name, here) {
+    const [local, server] = ['heads', 'remotes/origin'].map((one) => ref(its.store, `refs/${one}/${name}`));
+    if (!local || !server || local === server) return null;
+    return once('fetched', `${local} ${server} ${here?.join('\n')}`, () => {
+      if (ask(root, 'merge-base', '--is-ancestor', local, server) === null) return null;
+      const both = (at) => ['finish.md', 'features.md'].map((one) => ask(root, 'show', `${at}:.aep/${one}`)?.replace(/\r\n/g, '\n') ?? null);
+      // Somebody writes in them here: that counts.
+      if (here && JSON.stringify(both(local)) !== JSON.stringify(here)) return null;
+      return both(server).map((one) => one && clean(one));
+    });
+  }
+
   /** The finish line as it stands in main. */
   function texts() {
     const its = project(root);
     const folder = homes(root).find((one) => fs.existsSync(path.join(one, 'finish.md'))) ?? homes(root).find((one) => fs.existsSync(path.join(one, 'features.md'))) ?? path.join(root, '.aep');
     const both = ['finish.md', 'features.md'];
     const other = its?.branch && !isMain(its, its.branch) && folder.startsWith(root);
-    const moved = other ? `${mark(path.join(its.store, 'packed-refs'))} ${['main', 'master', 'trunk'].map((one) => mark(path.join(its.store, 'refs/heads', one)))}` : '';
+    const moved = other ? `${mark(path.join(its.store, 'refs/remotes/origin'))} ${['main', 'master', 'trunk'].map((one) => mark(path.join(its.store, 'refs/remotes/origin', one)))} ${mark(path.join(its.store, 'packed-refs'))} ${['main', 'master', 'trunk'].map((one) => mark(path.join(its.store, 'refs/heads', one)))}` : '';
     // The project's own folder stands on another branch: what is ticked there is not in main yet.
     const main = other && once('main', moved, () => {
       const name = (ask(root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').find((one) => one && isMain(its, one));
-      return name ? both.map((one) => ask(root, 'show', `refs/heads/${name}:.aep/${one}`)?.replace(/\r\n/g, '\n') ?? null).map((one) => one && clean(one)) : null;
+      return name ? fetched(its, name) ?? both.map((one) => ask(root, 'show', `refs/heads/${name}:.aep/${one}`)?.replace(/\r\n/g, '\n') ?? null).map((one) => one && clean(one)) : null;
     });
-    const now = main && main.some((one) => one !== null) ? main : both.map((one) => said(path.join(folder, one)));
+    const here = both.map((one) => path.join(folder, one));
+    const later = !other && its?.branch && folder.startsWith(root) && here.every((one) => !read(one)?.includes('<<<<<<<')) ? fetched(its, its.branch, here.map(read)) : null;
+    early = Boolean(later);
+    const now = main && main.some((one) => one !== null) ? main : later ?? here.map(said);
     // Empty, or in the middle of a merge: the last whole ones stand until it is whole again.
     const torn = both.find((_, i) => now[i] !== null && (!now[i].trim() || /^(<{7}|>{7}) /m.test(now[i])));
     if (!torn || !pages) pages = { texts: now.map((one) => (torn && one !== null && (!one.trim() || /^(<{7}|>{7}) /m.test(one)) ? null : one)), at: Date.now() };
@@ -416,7 +450,8 @@ export function board(from, clean = (text) => text) {
   function card(line, jobs, kind, threads) {
     const { text, entry } = line;
     const ticked = /^\[x\]/i.test(entry) || kind === 'was';
-    const lack = ticked ? lacks(entry, root) : null;
+    const short = ticked ? lacks(entry, root) : null;
+    const lack = early && / is gone$/.test(short) ? null : short;
     const fault = /\bBroken: *(.+?)(?=\. (?:Added|Changes|Shown):|$)/i.exec(entry)?.[1];
     const its = { id: line.id, title: line.title, about: line.about, may: kind === 'may', added: /\bAdded:/.test(entry) };
     const mine = jobs.filter((one) => one.lines.includes(text));
@@ -580,14 +615,14 @@ export function board(from, clean = (text) => text) {
   /** What a change would show in, cheaply: no file is read for it. */
   function marks() {
     const its = project(root);
-    const trees = ['.aep/worktrees', '.claude/worktrees'].flatMap((one) => names(path.join(root, one)).map((name) => path.join(root, one, name)));
+    const all = folders(root); const trees = all.slice(1);
     const store = its?.store ?? root;
     const own = names(path.join(store, 'worktrees')).map((name) => mark(path.join(store, 'worktrees', name, 'logs/HEAD')));
     const files = [...homes(root), ...trees.map((one) => path.join(one, '.aep'))].flatMap((one) => [mark(path.join(one, 'finish.md')), mark(path.join(one, 'features.md'))]).concat(mark(path.join(root, '.aep/project.md')));
-    const jobs = jobsOf(root).map((one) => `${one.file} ${one.at} ${one.state}`);
+    const jobs = jobsOf(root, all).map((one) => `${one.file} ${one.at} ${one.state}`);
     const away = outside(root).flatMap((one) => names(path.join(one, 'jobs')).map((name) => mark(path.join(one, 'jobs', name))));
     const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.act, one.question, one.chat, one.helpers.map((helper) => [helper.kind, helper.act])])}`);
-    return JSON.stringify([its?.branch, mark(path.join(store, 'logs/HEAD')), mark(path.join(store, 'packed-refs')), mark(path.join(store, 'aep/checks')), new Date().getDate(), own, files, jobs, away, live]);
+    return JSON.stringify([its?.branch, mark(path.join(store, 'logs/HEAD')), mark(path.join(store, 'packed-refs')), ['main', 'master', 'trunk'].map((one) => mark(path.join(store, 'refs/remotes/origin', one))), trees, mark(path.join(store, 'aep/checks')), new Date().getDate(), own, files, jobs, away, live]);
   }
 
   let passing = null;

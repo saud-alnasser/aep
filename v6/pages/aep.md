@@ -27,7 +27,7 @@ what it lets through is not a yes. Only its setup changes AEP's own files, never
 **Whatever changes a project's files gets its own work folder and branch,** a small fix too:
 `git worktree add -b <job>
 .aep/worktrees/<job> <main branch>`. Work in it from outside: `git -C <folder> …`, and all else
-in brackets, `(cd <folder> && npm test)`.
+in brackets, `(cd <folder> && npm test)`. Your chat stands in one already, also Claude Code's: use that.
 
 **A small fix:** do it. One question at most, only if the answer changes the result.
 
@@ -36,8 +36,7 @@ it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, what this iteration must do and what comes later; `.aep/features.md`, what it does already. A wish, a new order
-or "how far?": `work/finish-line.md`. A small fix or try-out touches neither.
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features.md`, what it does already. How: `work/finish-line.md`. A small fix needs neither.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
 `worktrees` and `~/.aep/held` you clear without asking. The
@@ -55,7 +54,7 @@ Keep the project and its checks fast.
 **A new test has been seen failing:** before the code, or with the feature broken on purpose. It checks
 what the person wants; for what must stay, today's output, except a fault you repair. What an old
 test expects changes only when their words changed it or it was wrong: say "was / is". A check
-skipped or loosened to pass never happens. Unclear which holds: ask.
+skipped or loosened to pass never happens. Unclear: ask.
 
 **Finished means it is in main:** used once as they wrote it, and it did what they expect;
 nothing else changed but what you said you added; the newest main taken in, the project's own check passed on

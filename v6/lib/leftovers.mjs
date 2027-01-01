@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inMain, isMain, project } from './git.mjs';
+import { inMain, isMain, linked as onRecord, project } from './git.mjs';
 import { key, newest } from './record.mjs';
 
 const DAY = 86_400_000;
@@ -154,7 +154,7 @@ async function main(args) {
   const [named] = args.filter((one) => !one.startsWith('--'));
   if (!here) return { code: 1, text: 'This is no Git project.' };
   const root = path.basename(here.store) === '.git' ? path.dirname(here.store) : here.store;
-  const linked = names(path.join(here.store, 'worktrees')).map((name) => path.join(here.store, 'worktrees', name)).filter((own) => read(path.join(own, 'gitdir'))).map((own) => ({ own, root, store: here.store, folder: path.dirname(path.resolve(own, read(path.join(own, 'gitdir')).trim())) }));
+  const linked = onRecord(here.store).map((one) => ({ ...one, root, store: here.store }));
   const wanted = named && path.resolve(named);
   const chosen = wanted ? linked.filter((one) => key(real(one.folder)) === key(real(wanted))) : linked;
   if (wanted && (!chosen.length || stat(wanted)?.isSymbolicLink())) return { code: 1, text: `${slashes(wanted)} is no work folder of this project.` };

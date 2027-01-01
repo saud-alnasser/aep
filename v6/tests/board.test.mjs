@@ -652,3 +652,115 @@ test('the page names no movement twice, and calls nothing that is not there', as
   const missing = [...called].filter((name) => !known.test(name) && !(name in globalThis) && !/^(addEventListener|matchMedia|getSelection|getComputedStyle|requestAnimationFrame|cancelAnimationFrame)$/.test(name) && !new RegExp(`(?:function |const |let |[,(\\[{] *)${name}\\b(?! *\\()|function ${name}\\(|^ *${name}\\([^)]*\\) \\{`, 'm').test(script));
   assert.deepEqual(missing, []);
 });
+
+// Work folders, whoever made them and wherever they stand.
+
+/** A work folder with a job's page in it. */
+const folder = (at, name, place, page, more = {}) => {
+  const where = path.resolve(at.root, place);
+  at.git('worktree', 'add', '-q', '-b', name, where, 'main');
+  for (const [file, text] of Object.entries({ ...page, ...more })) { fs.mkdirSync(path.dirname(path.join(where, file)), { recursive: true }); fs.writeFileSync(path.join(where, file), text); }
+  return where;
+};
+const save = (at, where, words = 'work') => { at.git('-C', where, 'add', '-A'); at.git('-C', where, 'commit', '-qm', words); };
+const PAY = 'Pay by card';
+const tick = (text, line) => { assert.ok(text.includes(`- [ ] ${line}`)); return text.replace(`- [ ] ${line}`, `- [x] ${line}. Shown: \`new.mjs\``); };
+
+test('every work folder that Git knows counts, and from inside one it is the same board', async () => {
+  const at = await shop();
+  const places = ['.aep/worktrees/21-a', '.claude/worktrees/brave-otter', '../shop-orders', '../elsewhere/deep'];
+  const lines = [ORDERS, PAY];
+  folder(at, '21-a', places[0], { '.aep/jobs/21-a.md': job('In its usual place', lines[0]) });
+  folder(at, 'otter', places[1], { '.aep/jobs/22-b.md': job('Made by Claude Code', lines[1]) });
+  folder(at, 'orders', places[2], { '.aep/jobs/23-c.md': job('Beside the project', lines[0]) });
+  folder(at, 'deep', places[3], { '.aep/jobs/24-d.md': job('Somewhere else', '') });
+  const its = at.see();
+  const all = at.cards(its);
+  assert.deepEqual(all[ORDERS].tasks.map((one) => one.title).sort(), ['Beside the project', 'In its usual place']);
+  assert.deepEqual(all[PAY].tasks.map((one) => one.title), ['Made by Claude Code']);
+  assert.deepEqual(its.loose.map((one) => one.title), ['Somewhere else']);
+  for (const one of places) assert.deepEqual(at.board(path.resolve(at.root, one)).look(true), its, one);
+});
+
+test('one job is one card: a copy of its page in another folder says nothing, and a line ticked only in a folder is not done', async () => {
+  const at = await shop();
+  at.put({ '.aep/jobs/30-mail.md': job('The mail', PAY, '', 'the first step') });
+  at.git('add', '-A'); at.git('commit', '-qm', 'a job');
+  // Claude Code's folder has the page that goes on; the other two are copies, one of them checked out later.
+  const own = folder(at, 'otter', '.claude/worktrees/brave-otter', { '.aep/jobs/30-mail.md': job('The mail goes on', PAY, '', 'the second step') });
+  folder(at, '31-a', '.aep/worktrees/31-a', { '.aep/jobs/31-a.md': job('Another', '') });
+  folder(at, 'late', '../late', {});
+  assert.deepEqual(at.card(PAY).tasks.map((one) => one.title), ['The mail goes on']);
+  const text = fs.readFileSync(path.join(own, '.aep/finish.md'), 'utf8');
+  fs.writeFileSync(path.join(own, '.aep/finish.md'), tick(text, PAY).replace('iteration 2', 'iteration 9'));
+  const its = at.see();
+  assert.equal(its.current, 'i2');
+  assert.notEqual(at.cards(its)[PAY].state, 'done');
+});
+
+test('a folder comes and goes while the board is open, and a job that went in lands in Done without going back', async () => {
+  const at = await shop();
+  const board = at.board(at.root);
+  const seen = [];
+  const step = () => { const its = board.look(true); if (its) { const one = at.cards(its)[ORDERS]; seen.push(one.state); return its; } return null; };
+  step();
+  const own = folder(at, '40-orders', '../shop-orders', { '.aep/jobs/40-orders.md': job('The list', ORDERS) });
+  assert.ok(step(), 'a new folder is a change');
+  fs.writeFileSync(path.join(own, 'new.mjs'), '');
+  fs.writeFileSync(path.join(own, '.aep/finish.md'), tick(fs.readFileSync(path.join(own, '.aep/finish.md'), 'utf8'), ORDERS));
+  fs.mkdirSync(path.join(own, '.aep/jobs/done'), { recursive: true });
+  fs.renameSync(path.join(own, '.aep/jobs/40-orders.md'), path.join(own, '.aep/jobs/done/40-orders.md'));
+  save(at, own); step();
+  // It went in on the server: fetched, but not here yet, and its folder is gone already.
+  at.git('update-ref', 'refs/remotes/origin/main', '40-orders'); step();
+  at.git('worktree', 'remove', '--force', own); step();
+  at.git('merge', '-q', '--ff-only', 'refs/remotes/origin/main'); step();
+  const states = seen.filter((one, i) => one !== seen[i - 1]);
+  assert.equal(states[0], 'next'); assert.equal(states.at(-1), 'done');
+  assert.ok(!states.slice(1).includes('next'), states.join(' '));
+  assert.equal(seen.indexOf('done') > 0 && seen.slice(seen.indexOf('done')).every((one) => one === 'done'), true, seen.join(' '));
+});
+
+test('a folder that goes without its work going in leaves the line waiting, and a job without a line goes', async () => {
+  const at = await shop();
+  const board = at.board(at.root);
+  const first = folder(at, '41-orders', '.aep/worktrees/41-orders', { '.aep/jobs/41-orders.md': job('The list', ORDERS) });
+  const second = folder(at, '42-tidy', '../tidy', { '.aep/jobs/42-tidy.md': job('Tidy up', '') });
+  let its = board.look(true);
+  assert.equal(at.cards(its)[ORDERS].state, 'work'); assert.equal(its.loose.length, 1);
+  at.git('worktree', 'remove', '--force', first); at.git('worktree', 'remove', '--force', second);
+  its = board.look(true);
+  assert.deepEqual(where(at.cards(its)[ORDERS]), [0, 'next']); assert.equal(its.loose.length, 0);
+});
+
+test('whoever works in a folder is on its card, from wherever the chat began', async () => {
+  for (const [name, place, act] of [
+    ['-C from the main folder', '../shop-orders', (at, own) => at.chat.ran(`git -C "${own.replaceAll('\\', '/')}" commit -qm a --allow-empty`)],
+    ['-C with a short way', '../shop-orders', (at) => at.chat.ran('git -C ../shop-orders commit -qm a --allow-empty')],
+    ['cd from the main folder', '.claude/worktrees/brave-otter', (at) => at.chat.ran('cd .claude/worktrees/brave-otter && git commit -qm a --allow-empty')],
+    ['a file written there', '../shop-orders', (at, own) => at.chat.use('Write', { file_path: path.join(own, 'a.mjs'), content: '1' })],
+    ['begun in a folder of Claude Code', '.claude/worktrees/brave-otter', (at, own) => { const more = { cwd: own }; at.chat.add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'x1', name: 'Bash', input: { command: 'npm test' } }] }, ...more }); }],
+  ]) {
+    const at = await shop();
+    const own = folder(at, 'otter', place, { '.aep/jobs/50-list.md': job('The list', ORDERS) });
+    at.note('SessionStart', { source: 'startup', ...(name.startsWith('begun') ? { cwd: own } : {}) });
+    act(at, own);
+    const its = at.see();
+    assert.equal(at.cards(its)[ORDERS].thread, 'works', name);
+    assert.equal(at.cards(its)[ORDERS].now, 1, name);
+    assert.equal(its.loose.length, 0, name);
+  }
+});
+
+test('with twenty folders and two that tick differently each card says what holds for it', async () => {
+  const at = await shop();
+  for (let i = 0; i < 18; i++) folder(at, `${60 + i}-x`, i % 3 ? `.aep/worktrees/${60 + i}-x` : `../x/${60 + i}-x`, { [`.aep/jobs/${60 + i}-x.md`]: job(`Small ${i}`, '') });
+  const a = folder(at, '80-orders', '../orders', { '.aep/jobs/80-orders.md': job('The list', ORDERS) });
+  const b = folder(at, '81-mail', '.aep/worktrees/81-mail', { '.aep/jobs/81-mail.md': job('The mail', PAY) });
+  for (const [where, line] of [[a, PAY], [b, ORDERS]]) { const file = path.join(where, '.aep/finish.md'); fs.writeFileSync(file, tick(fs.readFileSync(file, 'utf8'), line)); }
+  const its = at.see();
+  // Each ticked the line of the other: that is no work of its own, and nothing is in main.
+  assert.deepEqual([ORDERS, PAY].map((one) => at.cards(its)[one].state), ['work', 'work']);
+  assert.equal(its.loose.length, 18);
+  assert.equal(its.iterations.find((one) => one.name === 'i2').done, 1);
+});

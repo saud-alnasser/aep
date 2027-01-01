@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { posix } from './commands.mjs';
+import { linked, project } from './git.mjs';
 import { whoSaid } from './words.mjs';
 
 const PART = 4 * 1024 * 1024;
@@ -115,16 +116,34 @@ export function* talk(file) {
 const slashes = (file) => file.replace(/\\/g, '/');
 const JOB = /[^\s"'`<>|;&()]*\.aep[\\/]+(?:outside[\\/]+[^\s"'`<>|;&()]+[\\/])?jobs[\\/]+[\w.-]+\.md/g;
 
+/** All folders of a project, the main one first: what Git has on record, and what lies where AEP and Claude Code put theirs. */
+export function folders(from) {
+  const its = project(from);
+  const root = its?.worktree && path.basename(its.store) === '.git' ? path.dirname(its.store) : path.resolve(from);
+  const names = (folder) => { try { return fs.readdirSync(folder).map((name) => path.join(folder, name)); } catch { return []; } };
+  const all = [root, ...['.aep/worktrees', '.claude/worktrees'].flatMap((one) => names(path.join(root, one))), ...(its ? linked(its.store) : []).map((one) => one.folder)];
+  return [...new Map(all.reverse().map((one) => [key(one), one])).values()].reverse().filter((one) => fs.existsSync(one));
+}
+
+const compared = new Map(); // pages that were compared, by file
+/** A page's text, read again only when it changed. */
+function textOf(file) {
+  const its = fs.statSync(file, { throwIfNoEntry: false }); const at = its && `${its.mtimeMs}/${its.size}`;
+  if (compared.get(file)?.at !== at) { let text = null; try { text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); } catch { /* it has just gone */ } compared.set(file, { at, text }); }
+  return compared.get(file).text;
+}
+
 /** The jobs of a project, one for each name, with the page that counts: `state` is open, `finished` in a work folder only, or in `main`. */
-export function jobs(root) {
+export function jobs(from, all = folders(from)) {
   const names = (folder) => { try { return fs.readdirSync(folder); } catch { return []; } };
-  const folders = [root, ...['.aep/worktrees', '.claude/worktrees'].flatMap((one) => names(path.join(root, one)).map((name) => path.join(root, one, name)))];
-  const all = folders.flatMap((folder) => ['jobs', 'jobs/done'].flatMap((where) => names(path.join(folder, '.aep', where)).filter((name) => name.endsWith('.md')).map((name) => ({ name, file: path.join(folder, '.aep', where, name), done: where !== 'jobs', tree: folder === root ? null : folder, own: folder !== root && path.basename(folder) === name.slice(0, -3) }))));
-  return [...new Set(all.map((one) => one.name))].flatMap((name) => {
-    // A work folder also holds copies of the other jobs' pages: the one of the job's own name decides alone.
-    const its = all.filter((one) => one.name === name);
-    const mine = its.some((one) => one.own) ? its.filter((one) => one.own) : its;
+  const pages = all.flatMap((folder, at) => ['jobs', 'jobs/done'].flatMap((where) => names(path.join(folder, '.aep', where)).filter((name) => name.endsWith('.md')).map((name) => ({ name, file: path.join(folder, '.aep', where, name), done: where !== 'jobs', tree: at ? folder : null, own: at > 0 && path.basename(folder) === name.slice(0, -3) }))));
+  const named = new Map();
+  for (const one of pages) named.set(one.name, [...named.get(one.name) ?? [], one]);
+  return [...named].flatMap(([name, its]) => {
+    // A work folder also holds copies of the other jobs' pages: the one of the job's own name decides alone, else one that says more than main's.
     const main = its.filter((one) => one.done && !one.tree);
+    const home = its.find((one) => !one.tree);
+    const mine = its.some((one) => one.own) ? its.filter((one) => one.own) : home && !main.length && its.length > 1 ? its.filter((one) => one === home || one.done || textOf(one.file) !== textOf(home.file)) : its;
     const state = !mine.some((one) => one.done) ? 'open' : main.length ? 'main' : 'finished';
     return (state === 'main' ? main : state === 'finished' ? mine.filter((one) => one.done) : mine).flatMap((one) => { try { return [{ name, file: one.file, tree: one.tree, state, at: fs.statSync(one.file).mtimeMs }]; } catch { return []; } }).sort((a, b) => b.at - a.at).slice(0, 1);
   });

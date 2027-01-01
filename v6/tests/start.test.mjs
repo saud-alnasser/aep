@@ -4,6 +4,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
+import { openJobs } from '../lib/record.mjs';
 import { HERE, toy } from './toy.mjs';
 
 const all = [];
@@ -48,6 +49,15 @@ test('an open job shows from its work folder, once, and not when it is done', ()
   assert.match(said, /`\.aep\/worktrees\/till\/\.aep\/jobs\/till\.md`: Till\. Next: count twice/);
   assert.match(said, /pause\.md`: Pause/);
   assert.doesNotMatch(said, /Labels|Next: old|older/);
+});
+test('open jobs are found in every work folder Git has on record, also from inside one', () => {
+  const at = make();
+  const far = path.join(at.root, '../elsewhere/rye');
+  at.put({ '.git/HEAD': 'ref: refs/heads/main\n', '.git/worktrees/rye/gitdir': `${path.join(far, '.git')}\n`, '.git/worktrees/rye/commondir': '../..\n', '.git/worktrees/gone/gitdir': `${path.join(at.root, '../gone/.git')}\n`, '.aep/jobs/rye.md': '# An old copy\n' });
+  fs.mkdirSync(path.join(far, '.aep/jobs'), { recursive: true });
+  fs.writeFileSync(path.join(far, '.git'), `gitdir: ${path.join(at.root, '.git/worktrees/rye')}\n`);
+  fs.writeFileSync(path.join(far, '.aep/jobs/rye.md'), '# Rye bread\n');
+  for (const from of [at.root, far]) assert.deepEqual(openJobs(from).map((one) => fs.readFileSync(one.file, 'utf8')), ['# Rye bread\n']);
 });
 test('notes stand with their moment, the person\'s too, and none twice', () => {
   const at = make();
