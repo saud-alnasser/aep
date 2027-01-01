@@ -14,8 +14,9 @@
 - **Working with others.** In a shared project who doesn't use AEP writes nothing, and their changes are laid against the lists. Issues and
   boards aren't copied, and in someone else's project one pull request waits at a time.
 - **The board.** "Show me the board" opens a page on your computer where each line of the finish line is a card that goes from Next to
-  Working, Checking and Done by itself, within a second or so. It reads the project's files and what the chats leave behind, and
-  uses no tokens. A card that is worked on opens its chat, and the round button opens what you can try.
+  Working, Checking and Done by itself, within a second or so. It reads the project's files in every work folder and what the chats
+  leave behind, and uses no tokens. A card opens its chat. Its round button opens what waits for you, beside the board: pictures, a page,
+  a text or a question with its options. You answer one after the other, also on a spot of a picture, and it goes as one message.
 - **A project that is on its way** gets both pages, and old specs and plans go once what still holds in them has its place.
 
 ### Changed

@@ -40,14 +40,21 @@ kept what wasn't agreed out of the version, said truthfully how far things were 
 features, teams and a list of sixteen wishes 6.2 handled too. A small fix costs the same, larger work about a fifth to a half more, a
 rough idea up to twice as much, for more of it built. Not tried: real people, and a product over months.*
 
-**The board** (`board.mjs`, `lib/board.mjs`, `lib/board.html`, `hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from the
-finish line, the jobs' pages, Git's own files, the last checks and the chats' transcripts; no model takes part, and it writes nothing into the
+**The Board** (`board.mjs`, `lib/board.mjs`, the page in `lib/board/`, `hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from
+the finish line, the jobs' pages, Git's own files, the last checks and the chats' records; no model takes part, and it writes nothing into the
 project. Two things stand in no file, which chats are open and which helpers began and ended, so a hook notes a line for each under
-`~/.aep/state/board/`, only where there is a finish line, and after Claude has gone on. It looks 2.5 times a second while a page is open, not at all
-otherwise, and ends 10 minutes after the last one closed. What isn't surely known is left out: the ring of a card is jobs in main
-plus the steps of a running job's own task list, and goes back where steps are added. A card asks "How was it?" once its thing to try was
-opened, until its line changes or the person wrote in that chat; whether that message was the answer no program can say. It runs no command out of a
-project's files, and opens only web addresses and files inside the project, never through its own address.
+`~/.aep/state/board/`, only where there is a finish line, and after Claude has gone on. It looks 2.5 times a second while a page is open, a little
+less often after a minute without a change, not at all with no page open, and ends 10 minutes after the last one closed.
+
+- What is done and which iteration is the current one come from main, also from what was fetched and isn't pulled yet. A line ticked only
+  in a work folder is being checked. Every folder on Git's record counts, whoever made it; a job is one card, told by the page in its own folder.
+- What isn't surely known is left out: no number and no state is guessed. What an agent does at the moment is the last tool in its record.
+- A press on a card opens its thread. Its round button opens what it wants looked at, in a pane beside it: pictures, films, texts, the app, or a
+  question with its options. What the person answers is saved in their browser and goes to the chat once, as one message, when the last is
+  answered or the pane closes. Where the page can't reach the chat the message is copied, and they paste it. It never counts as a permission, and
+  a permission is given in the thread alone.
+- It runs no command, and opens only web addresses and files inside the project, never through its own address.
+- GitHub is asked only for how the pull requests on the board stand, with the person's own `gh`, and only while a page is open.
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
 and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of

@@ -8,7 +8,7 @@ when: something a person can see or use was changed and is to be tried, or nobod
 Tests show that code does what somebody thought of. Only the running app shows what a
 person meets.
 
-- `try:` in `.aep/project.md` has the address and the command that starts it, the Board's play button uses them too. Read `.aep/app.md` for the rest: with which made-up data, where to look, how to
+- `try:` in `.aep/project.md` has the address and, in backticks beside it, the command that starts it. Read `.aep/app.md` for the rest: with which made-up data, where to look, how to
   stop it. It is missing or wrong: find out from the project's own files, and write it down
   in ten lines for the next one.
 - **Asked to try the iteration, or whether all of it works:** the lines in `.aep/finish.md` say what it must do and how each is

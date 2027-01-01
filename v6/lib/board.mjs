@@ -631,9 +631,9 @@ export function board(from, clean = (text) => text) {
   let waits = 0;
   return {
     ...at,
-    /** A file that is being written is read once it lies still for one look; of a place that never does, every third. */
     /** Something has just changed, and the next look says whether it is whole. */
     get stirs() { return waits > 0; },
+    /** A file that is being written is read once it lies still for one look; of a place that never does, every third. */
     look(atOnce = false) {
       anew();
       const now = marks();
