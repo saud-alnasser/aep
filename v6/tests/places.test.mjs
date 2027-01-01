@@ -113,6 +113,27 @@ test('what was set aside from elsewhere is no agent\'s to clear, in a later chat
   passes(at, `rm -rf ${H}`);
 });
 
+test('what the project built has a way out of the place for originals', () => {
+  const at = make({ files: { '.gitignore': 'target/\nbundle/\n' } });
+  const H = at.held;
+  const job = '.aep/worktrees/job';
+  at.git('worktree', 'add', '-q', '-b', 'job', path.join(at.root, job));
+  at.put({ 'private/thesis.pdf': 'theirs' });
+  at.home({ 'held/theirs-1/target/app.bin': 'x', 'held/theirs-1/bundle/app.bin': 'x', 'held/theirs-2/thesis.pdf': 'theirs' });
+  first(at, /original from elsewhere[\s\S]*Move it back to where it was/, `rm -rf ${H}/theirs-1`, `rm -rf ${H}/theirs-1/target`);
+  // Back in its work folder, as that line says, it is judged as what lies there.
+  const back = [`mv ${H}/theirs-1/target ${job}/`, `mv ${H}/theirs-1/bundle ${job}/bundle`];
+  passes(at, ...back);
+  back.forEach((one) => at.chat.ran(one));
+  passes(at, `rm -rf ${job}/target`);
+  fs.writeFileSync(at.record, '');
+  const way = /set it aside first: (mkdir .*?)\. Ask nobody/.exec(at.wall(`rm -rf ${job}/bundle`))[1];
+  at.chat.ran(way);
+  passes(at, `rm -rf ${H}/work-*`);
+  // No other way round for an original.
+  first(at, /would move/, `mv ${H}/theirs-2/thesis.pdf .aep/scratch/`, `mv ${H}/theirs-2/thesis.pdf .aep/worktrees/gone/`, `mv ${H}/theirs-2 ${H}/mine`, `mv private/thesis.pdf ${job}/`);
+});
+
 test('a yes of somebody who was asked too often is a yes, and no more than one', () => {
   const at = make(); at.put({ 'draft.md': 'theirs\n' });
   const ask = question(at.wall('rm draft.md'));

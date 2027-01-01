@@ -19,6 +19,11 @@
 
 - **A large job's list of wishes is the finish line now.** A job's page says which line it serves.
 
+### Fixed
+
+- **What a project built can leave `~/.aep/held/theirs-…` again.** Deleting it there and moving it back were both stopped, each naming the
+  other as the way. Back in a work folder, it is judged as what lies there.
+
 ## 6.2.1
 
 ### Fixed
