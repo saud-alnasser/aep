@@ -128,28 +128,13 @@ test('a job waits for the person: their word, and what to try only where its pla
   const page = `${TREE}/.aep/jobs/12-orders.md`;
   const needs = (text) => { at.put({ [page]: job('The list', ORDERS, `- needs you: ${text}\n`) }); return at.card(ORDERS); };
   const card = needs('try it at http://localhost:5173/day.');
-  assert.deepEqual([where(card), card.say, card.tries, card.spoke], [[2, 'need'], 'try it at http://localhost:5173/day.', { url: 'http://localhost:5173/day' }, undefined]);
+  assert.deepEqual([where(card), card.say, card.tries], [[2, 'need'], 'try it at http://localhost:5173/day.', { url: 'http://localhost:5173/day' }]);
   for (const no of ['which colour?', 'try javascript:alert(1)', 'try http://ana:secret@shop.example', 'see ../../../../../home.html', 'run setup.exe']) assert.equal(needs(no).tries, undefined, no);
   assert.match(needs('look at `shop.html`').tries.file, /shop\.html$/);
   fs.writeFileSync(path.join(at.top, 'outside.html'), 'x');
   assert.equal(needs(`look at ${path.join(at.top, 'outside.html')}`).tries, undefined);
   assert.equal(needs('<what>').state, 'work');
   // Whether they wrote in that chat since: only their own words count.
-  needs('look at `shop.html`');
-  at.note('SessionStart', { source: 'startup' });
-  at.chat.person('It works, but the hour is small.');
-  const spoke = Date.parse(JSON.parse(fs.readFileSync(at.record, 'utf8').trim().split('\n').at(-1)).timestamp);
-  at.chat.agent('I make it larger.');
-  at.chat.person('a program says so', { origin: { kind: 'task-notification' } });
-  assert.equal(at.card(ORDERS).spoke, spoke);
-  // The product as it stands in main, for the iteration it is.
-  at.put({ '.aep/project.md': '- try: shop.html\n' });
-  const open = () => at.see().iterations.filter((one) => one.tries).map((one) => one.label);
-  assert.deepEqual(open(), ['Iteration 2']);
-  at.change('.aep/finish.md', '[x] Mail', '[ ] Mail');
-  assert.deepEqual(open(), ['Iteration 1']);
-  at.put({ '.aep/project.md': '- try: npm start\n' });
-  assert.deepEqual(open(), []);
   // A question that Claude Code itself shows, and that has no answer yet.
   at.note('SessionStart', { source: 'startup' });
   at.chat.write(page, job('The list', ORDERS));
@@ -310,28 +295,6 @@ test('a pull request counts where its command was seen, and a draft is still wor
   assert.deepEqual([at.card(ORDERS).say, at.card(ORDERS).state], ['Pull request 43 waits to go in', 'check']);
 });
 
-test('the ring is as full as the jobs in main and the steps of a task list say, and has no amount where neither is known', async () => {
-  const at = await shop();
-  at.note('SessionStart', { source: 'startup' });
-  at.begin();
-  assert.equal(at.card(ORDERS).part, undefined);
-  const create = (id) => at.chat.use('TaskCreate', { subject: `step ${id}` }, { result: { content: `Task #${id} created successfully: step ${id}` } });
-  const update = (taskId, status) => at.chat.use('TaskUpdate', { taskId, status });
-  ['1', '2', '3', '4', '5'].forEach(create);
-  update('1', 'in_progress'); update('1', 'completed'); update('5', 'deleted');
-  assert.deepEqual([at.card(ORDERS).part, at.card(ORDERS).steps], [25, [1, 4]]);
-  at.note('Stop');
-  update('2', 'completed');
-  assert.equal(at.card(ORDERS).part, 50);
-  // Another job of the same line is in main already.
-  at.put({ '.aep/jobs/done/11-hours.md': job('The hours', ORDERS) });
-  assert.equal(at.card(ORDERS).part, 75);
-  at.chat.use('TodoWrite', { todos: [{ status: 'completed' }, { status: 'pending' }, { status: 'pending' }, { status: 'pending' }] });
-  assert.deepEqual([at.card(ORDERS).part, at.card(ORDERS).steps], [63, [1, 4]]);
-  // The list of a chat that is at two jobs says nothing about one of them.
-  at.chat.write('.aep/worktrees/13-pay/.aep/jobs/13-pay.md', job('Paying', 'Pay by card'));
-  assert.deepEqual([at.card(ORDERS).part, at.card('Pay by card').part], [50, undefined]);
-});
 
 test('no number where somebody may have been missed, and nothing where nothing is known', async () => {
   const at = await shop({ '.aep/jobs/done/9-mail.md': job('Mail', MAIL), '.aep/jobs/14-cancel.md': job('Cancelling', 'Cancel an order', '- waits for: 12-orders\n'), '.aep/jobs/15-odd.md': job('Something else', 'none') });
@@ -344,6 +307,65 @@ test('no number where somebody may have been missed, and nothing where nothing i
   assert.deepEqual([cards[ORDERS].now, cards[ORDERS].rests, cards[ORDERS].chats], [undefined, undefined, undefined]);
   at.put({ '.aep/worktrees/16-odd/.aep/jobs/16-odd.md': job('A chore', 'none') });
   assert.deepEqual(at.see().loose.map((one) => one.title), ['A chore']);
+});
+
+test('a card says what it is about in the words of its line, and nothing where there are none', async () => {
+  const at = await shop({
+    '.aep/finish.md': PAGE.replace(`[ ] ${ORDERS}`, '[ ] **Orders by hour**: The baker sees `today` first, and prints it').replace('- a weekly order', '- **The same again**: One press repeats it (Ana, 2027-01-04)\n- a weekly order'),
+    '.aep/features.md': LIST.replace('- See all breads. i1', '- **See all breads**: Each with its price. i1'),
+    [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', 'Orders by hour'),
+    '.aep/worktrees/16-odd/.aep/jobs/16-odd.md': '# A chore\n\n## goal\n\nThe photos are smaller,\nso the shop opens faster.\n\n- one more\n\n## next\n\n- shrink\n',
+    '.aep/worktrees/17-bare/.aep/jobs/17-bare.md': '# Another\n\n## goal\n\n<what the person gets>\n\n## next\n\n- go\n',
+  });
+  const cards = at.cards();
+  assert.deepEqual([cards['Orders by hour'].about, cards['Orders by hour'].jobs], ['The baker sees today first, and prints it.', 1]);
+  assert.equal(cards['Pay by card'].about, undefined);
+  assert.deepEqual([cards['The same again'].about, cards['The same again'].say], ['One press repeats it.', 'Ana, 2027-01-04']);
+  assert.equal(cards['See all breads'].about, 'Each with its price.');
+  assert.deepEqual(at.see().loose.map((one) => [one.title, one.about, one.jobs]).sort(), [['A chore', 'The photos are smaller, so the shop opens faster.', 1], ['Another', undefined, 1]]);
+});
+
+test('the play button opens the iteration that is looked at, that very state or nothing', async () => {
+  const at = await shop({ 'shop.html': '', 'old/shop.html': '', '.aep/project.md': '- try: shop.html\n' });
+  const of = (name) => { const its = at.see().iterations.find((one) => one.name === name); return its.tries ? its.tries.url ?? path.relative(at.root, its.tries.file).replace(/\\/g, '/') : its.how ? { how: its.how } : its.cant; };
+  const opens = (text) => at.put({ '.aep/features.md': LIST.replace('breads and orders', `breads and orders${text}`) });
+  // The one being worked on opens its newest state in main at any time, also with nothing of it done yet, and not a line that isn't in main.
+  assert.equal(of('i2'), 'shop.html');
+  at.change('.aep/finish.md', '[x] Mail', '[ ] Mail');
+  at.put({ 'new.html': '', [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS, '- needs you: look at new.html\n') });
+  assert.equal(of('i2'), 'shop.html');
+  // One to come can't be opened.
+  assert.deepEqual([of('next'), of('later')], ['Not built yet', 'Not built yet']);
+  // One that is out: where it says, and never the newer one instead.
+  assert.equal(of('i1'), "2.0.0 can't be opened any more");
+  opens('. Opens: https://shop.example/2.0');
+  assert.equal(of('i1'), 'https://shop.example/2.0');
+  opens('. Opens: `old/shop.html`');
+  assert.equal(of('i1'), 'old/shop.html');
+  fs.rmSync(path.join(at.root, 'old'), { recursive: true });
+  assert.equal(of('i1'), "2.0.0 can't be opened any more");
+  // Its tag is still what stands in main: then that is it, and no more once anything but AEP's pages changed.
+  opens('');
+  at.git('add', '-A'); at.git('commit', '-qm', 'out'); at.git('tag', 'v2.0.0');
+  assert.equal(of('i1'), 'shop.html');
+  at.put({ '.aep/rules.md': 'x' }); at.git('add', '-A'); at.git('commit', '-qm', 'a page');
+  assert.equal(of('i1'), 'shop.html');
+  at.put({ 'shop.html': 'new' }); at.git('add', '-A'); at.git('commit', '-qm', 'more');
+  assert.equal(of('i1'), "2.0.0 can't be opened any more");
+  // A command is shown and never run; a page that isn't there is said.
+  at.put({ '.aep/project.md': '- try: npm start\n' });
+  assert.deepEqual(of('i2'), { how: 'npm start' });
+  at.put({ '.aep/project.md': '- try: dist/index.html\n' });
+  assert.equal(of('i2'), "dist/index.html isn't there yet");
+  at.put({ '.aep/project.md': '- try: <where>\n' });
+  assert.equal(of('i2'), 'Nothing to open yet');
+});
+
+test('what a board for others leaves out is gone before anything is read', async () => {
+  const at = await shop({ [`${TREE}/.aep/jobs/12-orders.md`]: `${job('The list', ORDERS)}\n## private\n\n- needs you: Ana's number\n` });
+  const clean = (text) => text.split('\n## private')[0];
+  assert.match(JSON.stringify(at.board(at.root).look(true)), /Ana's number/);
+  assert.doesNotMatch(JSON.stringify(at.board(at.root, clean).look(true)), /Ana's number/);
 });
 
 test('a file in the middle of being written changes nothing', async () => {

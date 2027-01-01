@@ -60,7 +60,8 @@ function serve(port) {
     files.clear();
     const open = (name, { tries, ...one }) => {
       if (tries?.file) files.set(name, tries.file);
-      return !tries || (near(tries.url) && !answers.get(tries.url)) ? one : { ...one, tries: tries.url ?? true };
+      if (tries && near(tries.url) && !answers.get(tries.url)) return one.cards ? { ...one, cant: `${tries.url} doesn't answer now` } : one;
+      return tries ? { ...one, tries: tries.url ?? true } : one;
     };
     const text = JSON.stringify({ ...state, iterations: state.iterations.map((one) => ({ ...open(`iteration ${one.name}`, one), cards: one.cards.map((card) => open(card.id, card)) })) });
     if (text !== now) { now = text; pages.forEach(tell); }
