@@ -138,8 +138,11 @@ test('a job waits for the person: their word, and what to try only where its pla
   // A question that Claude Code itself shows, and that has no answer yet.
   at.note('SessionStart', { source: 'startup' });
   at.chat.write(page, job('The list', ORDERS));
-  at.chat.add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'q', name: 'AskUserQuestion', input: {} }] } });
-  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).ask], [[1, 'work'], 'Asks you something']);
+  at.chat.add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'q', name: 'AskUserQuestion', input: { questions: [{ question: 'Which day\nis the shop closed?', options: [{ label: 'Monday (Recommended)', description: 'Fewest orders' }, { label: 'x'.repeat(500) }, { description: 'no name' }] }, { question: 7 }] } }] } });
+  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).ask], [[1, 'work'], 'Has a question for you']);
+  // With its options, as its card in the chat has them, and no longer than a card can show.
+  const [{ text, options }, ...more] = at.card(ORDERS).asks;
+  assert.deepEqual([text, options[0], options[1].label.length, options.length, more.length, at.card(ORDERS).look], ['Which day is the shop closed?', { label: 'Monday', about: 'Fewest orders', best: true }, 120, 2, 0, 'ask']);
 });
 
 test('repair, a wish, a hand\'s edit and an accepted iteration show as the files say', async () => {
@@ -201,7 +204,14 @@ test('each thread stands as Claude Code says it does, one that waits for a yes f
   assert.deepEqual(list(), []);
   assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now, at.card(ORDERS).chats[0].page], ['works', 1, 'https://claude.ai/code/session_01Xy']);
   // A permission prompt: the card stays where it is and raises a hand.
+  // A permission comes before what the page wants looked at, and is given in the thread alone.
+  const asked = path.join(at.root, TREE, '.aep/jobs/12-orders.md');
+  const before = fs.readFileSync(asked, 'utf8');
+  at.put({ 'a.png': '', [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS, '- needs you: look at ../../../a.png\n') });
+  assert.equal(at.card(ORDERS).look, 'pic');
   runs(process.pid, 's1', 'waiting', { waitingFor: 'permission prompt' });
+  assert.deepEqual([at.card(ORDERS).ask, at.card(ORDERS).look, at.card(ORDERS).files], ['Needs your permission', undefined, undefined]);
+  fs.writeFileSync(asked, before);
   assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).thread, at.card(ORDERS).ask], [[1, 'work'], 'needs', 'Needs your permission']);
   runs(process.pid, 's1', 'idle');
   assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now, at.card(ORDERS).ask], ['paused', undefined, undefined]);
@@ -212,7 +222,7 @@ test('each thread stands as Claude Code says it does, one that waits for a yes f
   runs(other.pid, 's2', 'busy', { name: 'Which card provider' });
   assert.deepEqual(list(), [['Which card provider', 'works', '']]);
   runs(other.pid, 's2', 'waiting', { name: 'Which card provider', waitingFor: 'input needed' });
-  assert.deepEqual(list(), [['Which card provider', 'needs', 'Asks you something']]);
+  assert.deepEqual(list(), [['Which card provider', 'needs', 'Waits for you in its thread']]);
   runs(other.pid, 's2', 'busy', { name: 'Elsewhere', cwd: at.top });
   assert.equal(list().length, 0);
   runs(other.pid, 's2', 'busy', { name: 'Headless', entrypoint: 'sdk-cli' });
@@ -311,7 +321,7 @@ test('what wants an answer names what to look at', async () => {
   assert.deepEqual(see('a.png or b.png, or `a.png` again?'), ['pic', ['a.png', 'b.png']]);
   assert.deepEqual(see('read notes.md'), ['doc', ['notes.md']]);
   for (const none of ['which colour?', 'see gone.png', 'run setup.exe', 'see ../../../../out.png', `see ${path.join(at.top, 'out.png')}`]) assert.deepEqual(see(none), ['ask', undefined], none);
-  assert.equal(at.card(ORDERS).asks, `see ${path.join(at.top, 'out.png')}`);
+  assert.deepEqual(at.card(ORDERS).asks, [{ text: `see ${path.join(at.top, 'out.png')}`, options: [] }]);
 });
 
 test('no number where somebody may have been missed, and nothing where nothing is known', async () => {
@@ -353,7 +363,7 @@ test('the play button opens the iteration that is looked at, that very state or 
   at.put({ 'new.html': '', [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS, '- needs you: look at new.html\n') });
   assert.equal(of('i2'), 'shop.html');
   // One to come can't be opened.
-  assert.deepEqual([of('next'), of('later')], ['Not built yet', 'Not built yet']);
+  assert.deepEqual([of('next'), of('later')], ['Not built yet', 'Only an idea yet']);
   // One that is out: where it says, and never the newer one instead.
   assert.equal(of('i1'), "2.0.0 can't be opened any more");
   opens('. Opens: https://shop.example/2.0');
@@ -376,6 +386,8 @@ test('the play button opens the iteration that is looked at, that very state or 
   at.put({ '.aep/project.md': '- try: dist/index.html\n' });
   assert.equal(of('i2'), "dist/index.html isn't there yet");
   at.put({ '.aep/project.md': '- try: <where>\n' });
+  assert.equal(of('i2'), 'Not built yet');
+  at.change('.aep/finish.md', '[ ] Mail', '[x] Mail');
   assert.equal(of('i2'), 'Nothing to open yet');
 });
 
@@ -580,7 +592,7 @@ test('pictures and texts are shown as they are, and only those a card names', as
   needs('pick one of a.svg and b.png');
   const { port } = await open(at);
   const told = await live(port, (its) => at.cards(its)[ORDERS].look === 'pic');
-  assert.deepEqual(at.cards(told.at(-1))[ORDERS].files, ['a.svg', 'b.png']);
+  assert.deepEqual(at.cards(told.at(-1))[ORDERS].files.map((file) => file.name), ['a.svg', 'b.png']);
   assert.doesNotMatch(JSON.stringify(told), /shop\/|worktrees/);
   const id = encodeURIComponent(at.cards(told.at(-1))[ORDERS].id);
   const file = await ask(port, { name: `/file?${id}&0` });

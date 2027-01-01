@@ -46,6 +46,16 @@ function jobIn(root, tree) {
   return !there.includes(`${tree}.md`) && !old.includes(`${tree}.md`) && fresh.length === 1 ? fresh[0].slice(0, -3) : tree;
 }
 
+/** What Claude asks with its own question card: each question with its options, and the one it recommends. */
+function asked(input) {
+  const word = (text, most) => (typeof text === 'string' ? cut(text.replace(/\s+/g, ' ').trim(), most) : '');
+  const BEST = /\s*\(recommended\)$/i;
+  return (Array.isArray(input?.questions) ? input.questions : []).slice(0, 4).map((one) => ({
+    text: word(one?.question, 400),
+    options: (Array.isArray(one?.options) ? one.options : []).slice(0, 8).map((its) => { const label = word(its?.label, 120); return { label: label.replace(BEST, ''), about: word(its?.description, 300), ...(BEST.test(label) ? { best: true } : {}) }; }).filter((its) => its.label),
+  })).filter((one) => one.text);
+}
+
 /**
  * What a record says from the byte `from` on: `jobs` it worked on, `last` of them, `named` where it only
  * read one, `made` whose work folder it set up, `prs` it opened, and how its talk stands.
@@ -69,7 +79,7 @@ export function follow(root, file, from = 0) {
       at: Date.parse(one.timestamp),
       // Stopped with Esc, or broken off by an error: nobody works on, and no hook says so.
       off: one.isApiErrorMessage === true || (one.type === 'user' && /^\[Request interrupted/.test(words(one))),
-      asks: one.type === 'assistant' && uses.some((part) => part.name === 'AskUserQuestion'),
+      asks: one.type === 'assistant' && uses.filter((part) => part.name === 'AskUserQuestion').map((part) => asked(part.input))[0],
     };
     for (const part of content) {
       const said = part.type === 'tool_result' && !part.is_error ? JSON.stringify(part.content ?? '') : '';
@@ -205,19 +215,20 @@ export function toTry(text, root, folder) {
   return null;
 }
 
-const SEEN = { pic: /\.(png|jpe?g|gif|webp|svg)$/i, doc: /\.(md|txt|csv|log|pdf)$/i };
-/** What there is to look at in the words `needs you`: an address or a page to open, all pictures or texts that are named, or a question. */
+const SEEN = { pic: /\.(png|jpe?g|gif|webp|svg|mp4|webm)$/i, doc: /\.(md|txt|csv|log|pdf)$/i };
+/** What there is to look at in the words `needs you`: an address or a page to open, or all pictures, films or texts that are named.
+ * With nothing to look at it is a question. */
 export function toSee(text, root, folder) {
   const files = { pic: [], doc: [] };
-  for (const [word] of text.matchAll(/https?:\/\/[^\s<>"'`]+|[^\s<>"'`]+\.[a-z]{2,4}\b/gi)) {
+  for (const [word] of text.matchAll(/https?:\/\/[^\s<>"'`]+|[^\s<>"'`]+\.[a-z][a-z\d]{1,4}\b/gi)) {
     const its = /^https?:/i.test(word) || /\.html?$/i.test(word) ? toTry(word, root, folder) : null;
-    if (its) return { look: 'app', tries: its };
+    if (its) return { look: 'app', tries: its, wants: cut(text, 600) };
     const kind = Object.keys(SEEN).find((name) => SEEN[name].test(word));
     const file = kind && inside(word.replace(/^[([]+/, ''), root, folder);
     if (file && !files[kind].includes(file)) files[kind].push(file);
   }
   const look = Object.keys(files).find((kind) => files[kind].length);
-  return look ? { look, files: files[look] } : { look: 'ask', asks: text.slice(0, 4000) };
+  return look ? { look, files: files[look], wants: cut(text, 600) } : { look: 'ask', asks: [{ text: cut(text, 1000), options: [] }] };
 }
 
 /** A reader of one project. `look()` gives the board, or null where nothing changed since the last time. `clean` sees the
@@ -287,7 +298,7 @@ export function board(from, clean = (text) => text) {
         const own = its.jobs.length ? its.jobs : its.named ? [its.named] : jobs.length === 1 ? jobs : [];
         return { id, type: one.type, kind: doing(one.type, its.does), from: one.from, jobs: own, last: its.last ?? own.at(-1), prs: its.prs, on: Boolean(up && !one.over && spoke(Math.max(one.from ?? 0, fresh ? stat(one.file)?.mtimeMs ?? 0 : 0))) };
       });
-      return { id: chat.id, file: chat.file, page: its?.page ?? chat.page, name: its?.name ?? chat.name, entry: its?.entry ?? chat.entry, up: Boolean(up), seen: seen || chat.at, on, asks: Boolean(on && (its?.status ? its.status === 'waiting' : did.talk.asks)), for: its?.for, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, kind: doing(null, did.does), helpers };
+      return { id: chat.id, file: chat.file, page: its?.page ?? chat.page, name: its?.name ?? chat.name, entry: its?.entry ?? chat.entry, up: Boolean(up), seen: seen || chat.at, on, asks: Boolean(on && (its?.status ? its.status === 'waiting' : did.talk.asks)), for: its?.for, question: Array.isArray(did.talk?.asks) ? did.talk.asks : null, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, kind: doing(null, did.does), helpers };
     });
   }
 
@@ -343,14 +354,17 @@ export function board(from, clean = (text) => text) {
       const state = one.asks ? 'needs' : one.on || one.helpers.some((helper) => helper.on) ? 'works' : over ? 'done' : one.up ? 'paused' : 'off';
       // One that was closed without a job left open is nobody's concern after a day.
       if (Date.now() - one.seen > (state === 'off' && mine.length ? 7 : 1) * day && !one.up) return [];
-      const ask = one.asks ? (/permission|sandbox/.test(one.for ?? '') ? 'Needs your permission' : 'Asks you something') : undefined;
+      const ask = one.asks ? (/permission|sandbox/.test(one.for ?? '') ? 'Needs your permission' : one.question ? 'Has a question for you' : 'Waits for you in its thread') : undefined;
       const waits = mine.find((job) => job.open && job.needs)?.needs;
       const title = cut(plain(one.name ?? mine.at(-1)?.title ?? ''), 90) || 'No name';
       const on = cut(mine.find((job) => job.name === one.last)?.title ?? mine.at(-1)?.title ?? '', 90);
       const who = [...(one.on ? [one] : []), ...one.helpers.filter((helper) => helper.on)];
-      return [[one.id, { title, state: waits && !ask ? 'needs' : state, own: state, page: one.page, at: one.seen, ask, known: Boolean(one.entry), say: state === 'done' ? '' : ask ?? waits ?? (on === title ? '' : on), jobs: mine, who }]];
+      return [[one.id, { title, state: waits && !ask ? 'needs' : state, own: state, page: one.page, at: one.seen, ask, ...(ask && one.question && !/permission/.test(ask) ? { asks: one.question.map((its) => ({ text: clean(its.text), options: its.options.map((option) => ({ ...option, label: clean(option.label), about: clean(option.about) })) })) } : {}), known: Boolean(one.entry), say: state === 'done' ? '' : ask ?? waits ?? (on === title ? '' : on), jobs: mine, who }]];
     }));
   }
+
+  /** A thread that waits for the person at this moment comes before what its page wants looked at. A permission is given in the thread alone. */
+  const calls = (one) => (one?.ask ? { ask: one.ask, look: one.asks?.length ? 'ask' : undefined, asks: one.asks, wants: undefined, files: undefined, tries: undefined } : {});
 
   /** What a card says of its jobs: how many there are and how each stands, and the last pull request. */
   function facts(its) {
@@ -409,7 +423,7 @@ export function board(from, clean = (text) => text) {
       if (links.length) its.chats = links;
       const states = open.flatMap((one) => one.threads).map((id) => threads.get(id)?.own).filter(Boolean);
       its.thread = THREAD.find((one) => states.includes(one));
-      its.ask = open.flatMap((one) => one.threads).map((id) => threads.get(id)?.ask).find(Boolean);
+      Object.assign(its, calls(open.flatMap((one) => one.threads).map((id) => threads.get(id)).find((one) => one?.ask)));
     } else lasting.set(line.id, { state: its.state, col: 0, at: null });
     return its;
   }
@@ -441,13 +455,13 @@ export function board(from, clean = (text) => text) {
 
   /** What the play button opens for an iteration: that very state, or why it can't. Never a newer one in place of an older. */
   function opening(one, newest, opens, its) {
-    if (/^(next|later)$/.test(one.kind)) return { cant: 'Not built yet' };
+    if (/^(next|later)$/.test(one.kind)) return { cant: one.kind === 'later' ? 'Only an idea yet' : 'Not built yet' };
     const own = opens && toTry(opens, root, root);
     if (own) return { tries: own };
     const now = one.kind === 'now' || (newest && !one.out);
     if (!now && !(one.out && same(one.tag, its))) return { cant: `${one.tag ?? one.label} can't be opened any more` };
     const whole = /^(?:- *)?try: *([^<\s].*)$/mi.exec(said(path.join(root, '.aep/project.md')) ?? '')?.[1].trim();
-    if (!whole) return { cant: 'Nothing to open yet' };
+    if (!whole) return { cant: now && !one.done ? 'Not built yet' : 'Nothing to open yet' };
     const where = toTry(whole, root, root);
     if (where) return { tries: where };
     return PAGE.test(whole) ? { cant: `${cut(plain(whole))} isn't there yet` } : { how: cut(plain(whole)) };
@@ -513,7 +527,7 @@ export function board(from, clean = (text) => text) {
     const loose = extra.map(([id, one]) => {
       const crew = {};
       for (const { kind } of one.who) crew[kind] = (crew[kind] ?? 0) + 1;
-      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, ask: one.ask, thread: one.state, ...facts(one.jobs), ...(one.ask ? {} : one.jobs.find((job) => job.open && job.needs)?.sees), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
+      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, thread: one.state, ...facts(one.jobs), ...one.jobs.find((job) => job.open && job.needs)?.sees, ...calls(one), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
     }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
       id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...one.sees } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
     })));
@@ -534,7 +548,7 @@ export function board(from, clean = (text) => text) {
     const files = [...homes(root), ...trees.map((one) => path.join(one, '.aep'))].flatMap((one) => [mark(path.join(one, 'finish.md')), mark(path.join(one, 'features.md'))]).concat(mark(path.join(root, '.aep/project.md')));
     const jobs = jobsOf(root).map((one) => `${one.file} ${one.at} ${one.state}`);
     const away = outside(root).flatMap((one) => names(path.join(one, 'jobs')).map((name) => mark(path.join(one, 'jobs', name))));
-    const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.helpers.map((helper) => helper.kind)])}`);
+    const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.question, one.helpers.map((helper) => helper.kind)])}`);
     return JSON.stringify([its?.branch, mark(path.join(store, 'logs/HEAD')), mark(path.join(store, 'packed-refs')), mark(path.join(store, 'aep/checks')), new Date().getDate(), own, files, jobs, away, live]);
   }
 

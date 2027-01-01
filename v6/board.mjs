@@ -3,9 +3,10 @@
 // From a terminal it runs there until Ctrl+C. Started by a program, such as an agent, it goes on by itself
 // and gives the address back. Ten minutes after the last page closed it ends. It changes nothing in the project.
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,8 +39,20 @@ const stand = (urls) => new Promise((done) => {
   });
 });
 
-const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', ...Object.fromEntries(['md', 'txt', 'csv', 'log'].map((name) => [name, 'text/plain; charset=utf-8'])) };
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', ...Object.fromEntries(['md', 'txt', 'csv', 'log'].map((name) => [name, 'text/plain; charset=utf-8'])) };
+/** What a page of the project may bring along from its own folder. */
+const PARTS = { ...TYPES, html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json', woff2: 'font/woff2', woff: 'font/woff', ico: 'image/x-icon' };
 const type = (file) => TYPES[path.extname(file).slice(1).toLowerCase()];
+
+/** Whether an address lets itself be shown inside another page, as its own headers say; it is asked once, with nothing of anybody sent along. */
+const framed = (url, left = 3) => new Promise((done) => {
+  const ask = (url.startsWith('https:') ? https : http).get(url, { timeout: 5000 }, (its) => {
+    its.destroy();
+    const to = its.headers.location;
+    if (to && left) { const next = new URL(to, url); done(next.host === new URL(url).host ? framed(next.href, left - 1) : false); return; }
+    done(!its.headers['x-frame-options'] && !/frame-ancestors/i.test(its.headers['content-security-policy'] ?? ''));
+  }).on('error', () => done(false)).on('timeout', () => { ask.destroy(); });
+});
 
 /** Whose board answers at a port, or null. */
 const who = (port) => new Promise((done) => {
@@ -54,7 +67,7 @@ const sum = (tag) => `'sha256-${createHash('sha256').update(new RegExp(`<${tag}>
 // A board that an older release started isn't taken for this one.
 const NAME = `${id} ${createHash('sha256').update(page).digest('hex').slice(0, 12)}`;
 const HEAD = {
-  'Content-Security-Policy': `default-src 'none'; script-src ${sum('script')}; style-src ${sum('style')}; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  'Content-Security-Policy': `default-src 'none'; script-src ${sum('script')}; style-src ${sum('style')}; connect-src 'self'; img-src 'self' data:; media-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cache-Control': 'no-store', 'aep-board': NAME,
 };
 
@@ -63,6 +76,8 @@ function serve(port) {
   const its = board(root);
   const pages = new Set();
   const files = new Map(); // by card or iteration: the page to open, or the files to look at
+  const views = new Map(); // by card: what its pane shows, an address or a page of the project
+  const key = randomBytes(16).toString('hex'); // without it nobody else can ask for a page of the project
   const pulls = new Map(); // how each pull request stood when it was last asked
   let asked = 0;
   let wait = 0;
@@ -76,12 +91,13 @@ function serve(port) {
   let turn = 0;
   /** What a page is sent: where a file lies stays here, and an address on this computer where nothing runs can't be tried. */
   const send = () => {
-    files.clear();
+    files.clear(); views.clear();
     const open = (name, { tries, files: list, ...one }) => {
       if (tries?.file || list) files.set(name, list ?? [tries.file]);
-      if (list) one.files = list.map((file) => path.basename(file));
+      if (tries) views.set(name, tries);
+      if (list) one.files = list.map((file) => ({ name: path.basename(file), at: Math.round(fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) }));
       if (pulls.has(one.pull)) one.pulled = pulls.get(one.pull);
-      if (tries && near(tries.url) && !answers.get(tries.url)) return one.cards ? { ...one, cant: `${tries.url} doesn't answer now` } : { ...one, look: 'ask', asks: `${one.say}\n${tries.url} doesn't answer now.` };
+      if (tries && near(tries.url) && !answers.get(tries.url)) return { ...one, cant: `${tries.url} doesn't answer now` };
       return tries ? { ...one, tries: tries.url ?? true } : one;
     };
     const text = JSON.stringify({ ...state, iterations: state.iterations.map((one) => ({ ...open(`iteration ${one.name}`, one), cards: one.cards.map((card) => open(card.id, card)) })), loose: state.loose.map((card) => open(card.id, card)) });
@@ -112,32 +128,67 @@ function serve(port) {
   const look = (atOnce) => {
     try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 12 === 0) knock(); if (next) wait = Math.min(wait, PULLS / 10); if (Date.now() - asked > wait) pull(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
   };
-  /** One of the files a card wants looked at, as the picture or the plain text it is. Only what the card names, and only from inside the project. */
-  const give = (url, answer, no) => {
-    let file;
-    try { const [, id, n] = /^\/file\?([^&]+)&(\d+)$/.exec(url); file = files.get(decodeURIComponent(id))?.[n]; } catch { /* no such name */ }
+  /** A file as it is, or the part of it that a film player asks for. */
+  const pour = (file, kind, head, ask, answer) => {
+    const size = fs.statSync(file).size;
+    const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(ask.headers.range ?? '') ?? [];
+    const start = Number(from ?? 0); const end = Math.min(to ? Number(to) : Infinity, size - 1);
+    if (from && (start > end)) { answer.writeHead(416, { ...head, 'Content-Range': `bytes */${size}` }).end(); return; }
+    answer.writeHead(from ? 206 : 200, { ...head, 'Content-Type': kind, 'Accept-Ranges': 'bytes', 'Content-Length': size ? end - start + 1 : 0, ...(from ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}) });
+    if (!size) answer.end(); else fs.createReadStream(file, { start, end }).on('error', () => answer.destroy()).pipe(answer);
+  };
+  const part = (text) => { try { return decodeURIComponent(text); } catch { return ''; } };
+  /** One of the files a card wants looked at. Only what the card names, and only from inside the project. */
+  const give = (ask, answer, no) => {
+    const [, id, n] = /^\/file\?([^&]+)&(\d+)(?:&\d+)?$/.exec(ask.url) ?? [];
+    const file = files.get(part(id ?? ''))?.[n];
     if (!file || !type(file) || inside(file, root) !== file) return no(404);
-    answer.writeHead(200, { ...HEAD, 'Content-Type': type(file) });
-    return fs.createReadStream(file, { end: 20_000_000 }).on('error', () => answer.destroy()).pipe(answer);
+    return pour(file, type(file), HEAD, ask, answer);
+  };
+  /** What a card wants tried, for the pane: a page that holds only that address, or 409 where that one doesn't let itself be shown so. */
+  const view = async (ask, answer, no) => {
+    const id = part(ask.url.slice('/view?'.length));
+    const its = views.get(id);
+    if (!its) return no(404);
+    const to = its.url ? new URL(its.url) : null;
+    if (to && ((near(its.url) && Number(to.port) === port) || !await framed(its.url))) return no(409);
+    const at = its.url ?? `/page/${key}/${encodeURIComponent(id)}/${encodeURIComponent(path.basename(its.file))}`;
+    const STYLE = 'html,body,iframe{display:block;width:100%;height:100%;margin:0;border:0;background:#fff}';
+    answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'sha256-${createHash('sha256').update(STYLE).digest('base64')}'; frame-src ${to ? to.origin : "'self'"}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` });
+    // An address keeps its own origin, which is not this one. A page of the project has none, so it can ask nothing of the board.
+    return answer.end(`<!DOCTYPE html><meta charset="utf-8"><style>${STYLE}</style><iframe title="To try" sandbox="allow-scripts allow-forms${to ? ' allow-same-origin' : ''}" src="${at.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>`);
+  };
+  /** A page of the project and what lies in its folder, closed off: it reaches neither the board nor anything outside. */
+  const own = (ask, answer, no) => {
+    const [, , by, id, ...rest] = ask.url.split('?')[0].split('/').map(part);
+    const its = views.get(id)?.file;
+    if (by !== key || !its || !rest.length || rest.some((one) => !one || one.startsWith('.') || /[\\/:]/.test(one))) return no(404);
+    const folder = path.dirname(its);
+    const file = inside(path.join(folder, ...rest), folder);
+    const kind = file && inside(file, root) && PARTS[path.extname(file).slice(1).toLowerCase()];
+    if (!kind) return no(404);
+    return pour(file, kind, { ...HEAD, 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Content-Security-Policy': `sandbox allow-scripts allow-forms; default-src http://127.0.0.1:${port}/page/${key}/ http://localhost:${port}/page/${key}/ data: blob: 'unsafe-inline'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'` }, ask, answer);
   };
   const rest = () => { clearInterval(timer); timer = null; clearTimeout(end); end = setTimeout(() => process.exit(0), IDLE); };
   const server = http.createServer((ask, answer) => {
     const no = (code) => { answer.writeHead(code, HEAD).end(); };
     // Another name for this computer is how a strange page would try to read it.
     if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(ask.headers.host)) return no(403);
+    if (ask.method === 'GET' && ask.url.startsWith(`/page/${key}/`)) return own(ask, answer, no);
     if (/^(cross-site|same-site)$/.test(ask.headers['sec-fetch-site'] ?? '') && ask.headers['sec-fetch-mode'] !== 'navigate') return no(403);
     if (ask.method === 'POST' && ask.url === '/try') {
       if (ask.headers.origin !== `http://${ask.headers.host}`) return no(403);
       let text = '';
       ask.setEncoding('utf8');
       ask.on('data', (part) => { text += part; if (text.length > 4000) ask.destroy(); });
-      ask.on('end', () => { const file = files.get(text)?.find((one) => /\.(html?|png|jpe?g|svg|pdf)$/i.test(one) && inside(one, root)); if (file) open(pathToFileURL(file).href); no(file ? 204 : 404); });
+      ask.on('end', () => { const file = files.get(text)?.find((one) => PARTS[path.extname(one).slice(1).toLowerCase()] && !/\.m?js$/i.test(one) && inside(one, root)); if (file) open(pathToFileURL(file).href); no(file ? 204 : 404); });
       return undefined;
     }
     if (ask.method !== 'GET') return no(405);
     if (ask.url === '/who') return no(204);
     if (ask.url === '/') return answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/html; charset=utf-8' }).end(page);
-    if (ask.url.startsWith('/file?')) return give(ask.url, answer, no);
+    if (ask.url.startsWith('/file?')) return give(ask, answer, no);
+    if (ask.url.startsWith('/view?')) return view(ask, answer, no);
     if (ask.url !== '/live') return no(404);
     answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/event-stream' });
     clearTimeout(end);
