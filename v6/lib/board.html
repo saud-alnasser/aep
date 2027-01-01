@@ -18,8 +18,10 @@ header{display:flex;min-height:48px;align-items:center;gap:14px}
 h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrap header>div:first-of-type{flex:1 1 200px}
 #num{min-height:20px;margin-top:2px;color:var(--mut);font-variant-numeric:tabular-nums}#num b{font-weight:400;display:inline-block}#num small{font-size:14px;color:var(--done);margin-inline-start:8px}
 /* always: the older ones folded, one before, the one looked at in the middle, one after, the later ones folded */
-#road{display:flex;height:66px;margin:8px 0 0;padding:10px 2px 0;overflow:hidden;scrollbar-width:none}#road.open{overflow-x:auto}
-#road>div{--w:66px;flex:0 0 var(--w);margin-inline-end:12px;transition:flex .6s cubic-bezier(.3,.9,.3,1),margin .6s cubic-bezier(.3,.9,.3,1),opacity .35s,visibility .35s}#road>div:last-child{margin-inline-end:0}#road>.main{flex:1 0 200px}#road>.hid{flex:0 0 0px;margin-inline-end:0;opacity:0;visibility:hidden;overflow:hidden}#road>.no{visibility:hidden}
+#road{display:flex;height:66px;margin:8px 0 0;padding:10px 2px 0;overflow:hidden;scrollbar-width:none}#road.open{overflow-x:auto;cursor:grab;overscroll-behavior-x:contain}#road.open .v{cursor:inherit}#road.held,#road.held *{cursor:grabbing!important;user-select:none}#road.open>.fold{position:sticky;z-index:2;inset-inline:0;background:var(--bg);box-shadow:0 0 0 6px var(--bg)}
+#road>div{--w:66px;flex:0 0 var(--w);margin-inline-end:12px;transition:flex .6s cubic-bezier(.3,.9,.3,1),margin .6s cubic-bezier(.3,.9,.3,1),opacity .35s,visibility .35s}#road>div:last-child{margin-inline-end:0}#road>.main{flex:1 0 200px}#road>.hid{flex:0 0 0px;margin-inline-end:0;opacity:0;visibility:hidden;overflow:hidden}
+/* a place that has nothing yet is dotted */
+#road>.no button{pointer-events:none}.no .pile i{display:none}.no .pile,#road>.gap::before,.segs>b{content:"";display:block;height:6px;border-radius:3px;border:1px dashed color-mix(in srgb,var(--mut) 70%,transparent)}#road>.gap::before{margin-top:10px}.segs>b{flex:1}#road .fold.r.no button{text-align:start}
 #road button{width:100%;height:48px;padding:10px 0;border:0;background:none;color:var(--mut);font-size:13px;line-height:18px;text-align:start;cursor:pointer;white-space:nowrap;transition:color .3s}
 /* where the work goes on, while another one is looked at */
 #road>.live:not(.main) button::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--work);margin-inline-start:6px;vertical-align:1px}
@@ -35,11 +37,12 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .segs i::after{content:"";position:absolute;inset:0;border-radius:3px;background:var(--done);transform:scaleX(0);transform-origin:left;transition:transform .7s .5s cubic-bezier(.2,.8,.2,1)}.segs .on::after{transform:none}
 /* a version went out: its parts close into one line, and a soft light runs along it once */
 .segs{position:relative}#road .won .segs{gap:0;border-radius:3px;overflow:hidden;transition:gap .5s cubic-bezier(.3,.9,.3,1)}#road .won .segs i,#road .won .segs i::after{border-radius:0}#road .won .segs::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,light-dark(#ffffffb0,#ffffff8c),transparent);width:28%;transform:translateX(-100%)}.tag{transition:background .5s,color .5s,border-color .5s}
-.segs i{transition:background .5s}.segs .begun{background:color-mix(in srgb,var(--work) 70%,var(--line))}
+.segs i{transition:background .5s}/* each piece is a card, in the card's own colour */
+.segs .h-go{background:color-mix(in srgb,var(--work) 78%,var(--line))}.segs .h-ck{background:color-mix(in srgb,var(--check) 78%,var(--line))}.segs .h-ask{background:var(--ask)}.segs .h-fx{background:color-mix(in srgb,var(--fix) 78%,var(--line))}.segs .h-still{background:repeating-linear-gradient(90deg,var(--mut) 0 3px,var(--line) 3px 6px)}
 #note{height:24px;font-size:13px;line-height:20px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:stretch}
 /* a card: of one size, whatever it says */
-.card{position:relative;scroll-margin:8px 0 24px;display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:8px;height:88px;padding:10px 12px;margin-bottom:6px;box-shadow:0 0 0 1px var(--edge),0 1px 2px #0000000a;transition:background .5s,opacity .3s}
+.card{position:relative;scroll-margin:8px 0 24px;display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:8px;height:88px;padding:10px 12px;margin-bottom:10px;box-shadow:0 0 0 1px var(--edge),0 1px 2px #0000000a;transition:background .5s,opacity .3s}
 .card>div{flex:1;height:100%;display:flex;flex-direction:column}.card b{font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .5s}.card.next b,.card.done b,.card.m-off b{color:var(--mut)}
 .card small{font-size:13px;line-height:18px;min-height:18px;margin-top:2px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .line{display:flex;justify-content:flex-end;gap:8px;align-items:center;height:18px;margin-top:auto;font-size:13px;color:var(--mut)}
@@ -68,10 +71,8 @@ svg{width:18px;height:18px;flex:none;overflow:visible;fill:none;stroke:currentCo
 .sign{width:16px;height:16px;stroke-width:1.9;color:var(--mut)}.card>.sign{margin-top:2px}.s-needs{color:var(--ask)}.s-done{color:var(--done)}
 .full{fill:currentColor;stroke:none}.haze{fill:currentColor;stroke:none;opacity:.22}.faint{fill:currentColor;stroke:none;opacity:.45}.spin{transform-origin:12px 12px}.tick{stroke-dasharray:16}.halo{opacity:0;transform-origin:12px 12px}
 .flies{position:fixed;margin:0;z-index:8;pointer-events:none}.card.m-off.flies{background:var(--lane)}
-#none{max-width:330px;margin:-260px auto 200px;position:relative;text-align:center;text-wrap:balance;color:var(--mut)}#none h2{font-size:16px;font-weight:600;color:var(--ink);margin:0 0 3px}#none p{margin:0}.cols.none{opacity:.55}
-/* nothing is planned after the last one */
-.segs>b{flex:1;height:6px;border-radius:3px;border:1px dashed color-mix(in srgb,var(--mut) 60%,transparent)}
-@media(max-width:820px){.cols.none{display:none}#none{margin:70px auto 80px}}
+#none{max-width:330px;height:var(--tall);margin:calc(-1*var(--tall)) auto 0;display:grid;align-content:center;position:relative;text-align:center;text-wrap:balance;color:var(--mut)}#none h2{font-size:16px;font-weight:600;color:var(--ink);margin:0 0 3px}#none p{margin:0}.cols.none{opacity:.55}
+@media(max-width:820px){.cols.none{display:none}#none{height:auto;margin:70px auto 80px}}
 @media(max-width:820px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}#road>div{--w:46px;margin-inline-end:8px}#road>.main{flex-basis:132px}.fold button{font-size:12px}#road [aria-pressed=false] em{display:none}}
 @media(prefers-reduced-motion:no-preference){
@@ -90,9 +91,9 @@ svg{width:18px;height:18px;flex:none;overflow:visible;fill:none;stroke:currentCo
 #key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 4px 0;color:var(--mut);font-size:12px}#key span{display:flex;gap:5px;align-items:center}#key svg{width:14px;height:14px}
 
 /* the lanes keep their size whatever moves: what doesn't fit is scrolled to, and fades out at the edge */
-section{background:var(--lane);border-radius:12px;padding:10px 7px 4px;display:flex;flex-direction:column;height:clamp(340px,calc(100vh - 290px),620px)}section h2{font-size:13px;font-weight:500;margin:0 0 7px;padding:0 5px;display:flex;align-items:center;gap:7px}section h2 span{color:var(--mut);font-weight:400}section h2::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c)}
+section{background:var(--lane);border-radius:12px;padding:13px 9px 6px;display:flex;flex-direction:column;height:var(--tall)}:root{--tall:clamp(340px,calc(100vh - 290px),620px)}section h2{font-size:13px;font-weight:500;margin:0 0 9px;padding:0 5px;display:flex;align-items:center;gap:7px}section h2 span{color:var(--mut);font-weight:400}section h2::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c)}
 .col{position:relative;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:auto;padding:3px 3px 20px;scrollbar-width:none;mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
-@media(max-width:820px){section{height:300px}header{flex-wrap:wrap}#thr{width:calc(100% + 18px);margin:-4px -9px -10px}}@media(max-width:560px){section{height:246px}section.bare{height:auto;padding-bottom:0}.bare .col{display:none}#thr button{padding:0 7px;gap:4px;font-size:13px}#thr{margin-inline:-7px;width:calc(100% + 14px)}}
+@media(max-width:820px){:root{--tall:304px}header{flex-wrap:wrap}#thr{width:calc(100% + 18px);margin:-4px -9px -10px}}@media(max-width:560px){:root{--tall:256px}section.bare{height:auto;padding-bottom:0}.bare .col{display:none}#thr button{padding:0 7px;gap:4px;font-size:13px}#thr{margin-inline:-7px;width:calc(100% + 14px)}}
 section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section:nth-child(3){--c:var(--check)}section:nth-child(4){--c:var(--done)}
 /* opens the iteration that is looked at; its ring is how far that is */
 #try{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);cursor:pointer;transition:color .25s,background .25s}#try svg{display:block;width:44px;height:44px;stroke-width:2.5}#try .base{stroke:var(--line);transition:stroke .3s}#try .bar{stroke:var(--done);stroke-dasharray:100;transform:rotate(-90deg);transform-origin:22px 22px;transition:stroke-dashoffset 1s .5s var(--spring),stroke .3s}#try .play{fill:currentColor;stroke-width:1.5;transition:opacity .3s}
@@ -109,12 +110,17 @@ section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section
 .two{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:0 16px 16px}.shot{position:relative;display:block;padding:0;border:0;background:none;color:inherit;text-align:start;cursor:zoom-in}.shot.film{cursor:pointer}.shot>:is(img,video){display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:9px;background:var(--lane);transition:filter .15s}.shot:hover>:is(img,video){filter:brightness(1.1)}.shot:focus-visible{outline-offset:3px;border-radius:9px}.shot span{display:block;margin-top:6px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shot>svg{position:absolute;left:50%;top:calc(50% - 12px);width:34px;height:34px;padding:7px;transform:translate(-50%,-50%);border-radius:50%;background:#000000a6;color:#fff}.shot em{position:absolute;left:7px;top:7px;padding:1px 6px;border-radius:5px;background:#000000a6;color:#fff;font-size:11px;font-weight:600;line-height:16px}
 .opts{padding:0 8px 12px}.opt{display:grid;grid-template-columns:24px minmax(0,1fr) 16px;gap:12px;align-items:center;position:relative;width:100%;padding:12px 8px;border:0;border-radius:9px;background:none;color:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer;transition:background .12s}.opt+.opt::before{content:"";position:absolute;inset:-.5px 8px auto;height:1px;background:var(--edge)}.opt:hover{background:light-dark(#0000000a,#ffffff0f)}.opt:hover::before,.opt:hover+.opt::before{opacity:0}.opt:focus-visible{outline-offset:-2px}.opt .no{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:light-dark(#0000000d,#ffffff14);font-size:12px;color:var(--mut);transition:background .15s,color .15s}.opt b{font-weight:500}.opt em{font-size:12px;color:var(--mut);margin-inline-start:8px}.opt small{display:block;margin-top:1px;font-size:13px;line-height:1.4;color:var(--mut)}.opt>svg{width:16px;height:16px;color:var(--mut);opacity:0;transition:opacity .12s}:is(.opt:hover,.opt:focus-visible)>svg{opacity:1}.opt[aria-pressed=true]{background:light-dark(#0000000a,#ffffff0f)}.opt[aria-pressed=true] .no{background:var(--ink);color:var(--bg)}@media(hover:none){.opt>svg{opacity:.7}}
 /* the box as in the chat */
-.say{display:flex;align-items:flex-end;gap:4px;margin:0 12px 12px;padding:6px 6px 6px 14px;border-radius:16px;background:light-dark(#fff,#2f2f2f);box-shadow:0 0 0 1px light-dark(#0000001f,#ffffff1f),0 2px 10px light-dark(#0000000f,#0000002e);transition:box-shadow .15s}.say:focus-within{box-shadow:0 0 0 1px light-dark(#00000045,#ffffff47),0 2px 10px light-dark(#0000000f,#0000002e)}.say textarea{flex:1;border:0;outline:0;resize:none;background:none;color:inherit;font:inherit;line-height:20px;padding:6px 0;max-height:132px;scrollbar-width:thin}.say textarea::placeholder{color:var(--mut);opacity:1}@media(hover:none){.say textarea{font-size:16px}}.say .x{width:32px;height:32px;border-radius:50%}.say .x svg,.send svg{width:17px;height:17px}.say.live .x{color:#fff;background:var(--go)}.send{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:light-dark(#0000000f,#ffffff1a);color:inherit;cursor:pointer;transition:background .2s,color .2s,opacity .2s}.send:hover{background:light-dark(#0000001c,#ffffff2b)}.send.all{background:var(--ink);color:var(--bg)}.send:disabled{opacity:.35;cursor:default}
+.say{--box:light-dark(#fff,#303030);--rim:light-dark(#00000024,#404040);--ic:light-dark(#3d3d3a,#ededed);position:relative;flex:none;margin:0 12px 12px;border-radius:14px;background:var(--box);box-shadow:inset 0 0 0 1px var(--rim),0 2px 8px light-dark(#0000000a,#00000024);transition:box-shadow .15s;cursor:text}.say:focus-within{box-shadow:inset 0 0 0 1px light-dark(#00000040,#565656),0 2px 8px light-dark(#0000000a,#00000024)}
+.say .in{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;padding:8px 8px 8px 16px;column-gap:6px}.say .wr{position:relative;padding:6px 0}.say textarea,.hears{display:block;width:100%;margin:0;padding:0;border:0;outline:0;resize:none;background:none;color:inherit;font:inherit;font-size:15px;line-height:22px;max-height:154px;overflow-wrap:anywhere;scrollbar-width:thin}.say textarea::placeholder{color:var(--mut);opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts{display:flex;align-items:center;gap:6px;min-height:34px}.acts button{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:9px;background:none;color:var(--ic);cursor:pointer;transition:background .12s,transform .12s}.acts button:hover{background:light-dark(#0000000d,#ffffff14)}.acts button:active{transform:scale(.92)}.acts svg{width:20px;height:20px;stroke-width:1.9}.acts .send{background:#c6613f;color:#fff}.acts .send:hover{background:#b5563a}.stop i{width:15px;height:15px;border-radius:3.5px;background:var(--ic)}
+.say:is(.tall,.live) .in{grid-template-columns:minmax(0,1fr);row-gap:4px;padding:10px 10px 10px 16px}.say:is(.tall,.live) .wr{padding:2px 6px 0 0}.say:is(.tall,.live) .acts{justify-content:flex-end}.say:not(.live) :is(.wave,.hears,.stop),.live .mic{display:none}.live .wave{flex:1;height:28px;margin-inline-end:8px;color:light-dark(#73726c,#b5b5b5)}.live .stop{background:light-dark(#0000001a,#4f4f4f)}.live .stop:hover{background:light-dark(#00000026,#5e5e5e)}
+.live .hears{overflow-y:auto;white-space:pre-wrap;min-height:22px}.live textarea{position:absolute;inset:0;height:100%!important;opacity:0;pointer-events:none}.hears :is(i,em){color:var(--mut)}.hears b{display:inline-block;width:1.5px;height:1.15em;margin:0 -.5px -.2em 1px;background:currentColor}.say .why{display:block;margin:0!important;padding:0 16px 10px;line-height:1.4}.say .why:empty{display:none}
+@media(pointer:coarse){.say textarea,.hears{font-size:16px}.acts button{width:40px;height:40px;border-radius:11px}.say .wr{padding:9px 0}}@media(prefers-reduced-motion:no-preference){.hears b{animation:caret 1.06s steps(1) infinite}}@keyframes caret{50%{opacity:0}}
 #pane footer{display:flex;justify-content:space-between;align-items:center;padding:0 16px 13px;font-size:13px;color:var(--mut)}#pane footer :is(button,a){padding:0;border:0;background:none;color:var(--ink);font-weight:500;text-decoration:none;cursor:pointer}#pane footer :is(button,a):hover{text-decoration:underline;text-underline-offset:3px}#pane pre.went{font:inherit;line-height:1.5}
 .shot.told::after{content:"";position:absolute;right:7px;top:7px;width:18px;height:18px;border-radius:50%;background:var(--go) url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6.5 12.5l3.8 3.8 7.2-8"/%3E%3C/svg%3E')}
 @media(max-width:560px){#pane,#pane.big{inset:auto 0 0 0;width:auto;max-height:66vh;border-radius:16px 16px 0 0}#pane:has(iframe){height:66vh}#pane.shut{transform:translateY(24px)}#pane [data-do=big]{display:none}}@media(prefers-reduced-motion:reduce){#pane .body{animation:none!important}}
 /* one picture or film in full */
-#full{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#121212f5;color:#efefef;overflow:hidden}#full[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}#full .foot{justify-self:center;width:min(520px,calc(100vw - 8px));margin-top:12px}#full .say{margin-bottom:0;color:#efefef;background:#2f2f2f;box-shadow:0 0 0 1px #ffffff24}#full .send{background:#efefef;color:#191919}#full .media{position:relative}#full .stage:not(.zoomed):has(.media:not(.film)){cursor:crosshair}
+#full{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#121212f5;color:#efefef;overflow:hidden}#full[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}#full .foot{justify-self:center;width:min(520px,calc(100vw - 8px));margin-top:12px}#full .say{margin-bottom:0;color:#efefef;color-scheme:dark}#full .media{position:relative}#full .stage:not(.zoomed):has(.media:not(.film)){cursor:crosshair}
 .pin{position:absolute;display:grid;place-items:center;width:24px;height:24px;margin:-12px;padding:0;border:0;border-radius:50%;transform:scale(calc(1/var(--z,1)));background:#fff;color:#191919;font-size:12px;font-weight:600;box-shadow:0 1px 6px #00000080;cursor:pointer}.pin.at{background:#257de0;color:#fff;box-shadow:0 0 0 3px #ffffffd9,0 2px 8px #00000080}
 #full::backdrop{background:none}#full header{gap:10px;min-height:0;padding:10px 12px 10px 18px;flex-wrap:nowrap}#full header b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#full header span{flex:1;font-size:12px;color:#9c9c9c;white-space:nowrap}
 #full .stage{display:grid;place-items:center;overflow:hidden;touch-action:none;outline:0;padding:0 12px}#full .stage.zoomed{cursor:grab}#full .stage.zoomed:active{cursor:grabbing}#full .media{display:grid;will-change:transform;user-select:none}#full .media>:is(img,video){display:block;max-width:calc(100vw - 24px);max-height:calc(100dvh - 185px);border-radius:6px;-webkit-user-drag:none}#full img{pointer-events:none}
@@ -355,7 +361,11 @@ function frame() {
   follow();
 }
 
-/** The iterations in a line: folded, one before, the one that is looked at, one after, folded. At either end the place stays empty, so that the middle never jumps. */
+/** What a card's piece of the line looks like, from the furthest to the one that waits. */
+const RANK = ['on', 'h-ck', 'h-ask', 'h-fx', 'h-go', 'h-still', ''];
+const hue = (card) => { const how = mood(card); return how === 'done' ? 'on' : how === 'needs' ? 'h-ask' : how === 'paused' || how === 'off' ? 'h-still' : { check: 'h-ck', fix: 'h-fx', next: '' }[card.state] ?? 'h-go'; };
+
+/** The iterations in a line: folded, one before, the one that is looked at, one after, folded. At either end the place stays, dotted, so that the middle never jumps. */
 function road(version) {
   const R = $('road');
   const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag, one.cards.length]));
@@ -384,17 +394,16 @@ function road(version) {
     its.setAttribute('aria-pressed', i === at);
     const tag = its.querySelector('.tag');
     if (tag) tag.className = `tag${one.out && !waits(one) ? ` out${won?.name === one.name ? ' settle' : ''}` : ''}`;
-    const begun = i === cur ? one.cards.filter((card) => !card.may && /^(1|2)$/.test(card.col)).length : 0;
-    const extra = one.cards.filter((card) => card.may && card.state === 'done').length;
-    // One piece for each line, the optional ones at the end.
-    if (one.cards.length) [...its.firstChild.children].forEach((seg, k) => { const must = k < one.all; seg.className = `${must ? '' : 'may '}${k < (must ? one.done : one.all + extra) ? 'on' : must && k < one.done + begun ? 'begun' : ''}`; });
+    // One piece for each line, in the colour of its card: the furthest first, the optional ones at the end.
+    const hues = [false, true].flatMap((may) => one.cards.filter((card) => Boolean(card.may) === may).map((card) => (i === cur || card.state === 'done' ? hue(card) : '')).sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b)).map((its) => `${may ? 'may ' : ''}${its}`));
+    if (one.cards.length) [...its.firstChild.children].forEach((seg, k) => { if (seg.className !== hues[k]) seg.className = hues[k]; });
   });
   const [before, after] = R.querySelectorAll('.gap'); before.hidden = at > 0; after.hidden = at < S.iterations.length - 1;
   for (const press of R.querySelectorAll('[data-fold]')) {
     const left = press.dataset.fold === 'l'; const n = Math.max(0, left ? at - 1 : S.iterations.length - 2 - at); const laid = open === press.dataset.fold;
     press.parentNode.classList.toggle('no', !n); press.parentNode.classList.toggle('on', laid);
     press.parentNode.classList.toggle('live', !laid && (left ? cur < at - 1 : cur > at + 1));
-    press.lastChild.textContent = laid ? 'Fold' : `${n} ${left ? 'older' : 'later'}`;
+    press.lastChild.textContent = laid ? 'Fold' : n ? `${n} ${left ? 'older' : 'later'}` : left ? '\u00a0' : 'Later';
     press.setAttribute('aria-expanded', laid); press.tabIndex = n ? 0 : -1;
   }
 }
@@ -438,7 +447,6 @@ function empty() {
   const none = Boolean(shown()?.empty);
   const fresh = S.iterations.length === 1;
   $('none').hidden = !none; $('cols').classList.toggle('none', none);
-  $('road').hidden = shown()?.kind === 'none';
   if (!none) return;
   $('none').firstChild.textContent = fresh ? 'What should this become?' : 'Nothing planned yet';
   $('none').lastChild.textContent = fresh ? 'Tell Claude in the chat, as loosely as you like. The plan appears here by itself.' : 'Tell Claude in the chat what should come next. It lands here by itself.';
@@ -492,9 +500,9 @@ function take(next) {
   const first = !S;
   const before = S?.current;
   // No finish line: what goes on is shown all the same.
-  S = next.iterations.length || !next.loose.length ? next : { ...next, current: '', iterations: [{ name: '', label: '', kind: 'none', cards: [], all: 0, done: 0 }] };
+  S = next.iterations.length || !next.loose.length ? next : { ...next, current: '', iterations: [{ name: '', label: 'Next', kind: 'none', cards: [], all: 0, done: 0 }] };
   // Where nothing is planned after the last one, an empty place says so.
-  if (!S.iterations.some((one) => /^(next|later|none)$/.test(one.kind))) S = { ...S, current: S.current ?? 'later', iterations: [...S.iterations, { name: 'later', label: 'Later', kind: 'later', empty: true, cards: [], all: 0, done: 0, cant: 'Nothing planned yet' }] };
+  if (!S.iterations.some((one) => /^(next|later|none)$/.test(one.kind))) S = { ...S, current: S.current ?? 'later', iterations: [...S.iterations, { name: 'later', label: 'Next', kind: 'later', empty: true, cards: [], all: 0, done: 0, cant: 'Nothing planned yet' }] };
   if (first) recall();
   if (first) { try { keep = { ...keep, ...JSON.parse(localStorage.getItem(`board ${S.id}`)) }; } catch { /* nothing kept */ } }
   document.querySelector('h1').textContent = S.name;
@@ -584,7 +592,7 @@ const VIEW = {
     list.append(...options.map(({ label, about: more, best }, i) => {
       const its = make('button', '', 'opt'); its.type = 'button'; its.dir = 'auto'; its.dataset.q = q; its.dataset.pick = i; its.setAttribute('aria-pressed', sayOf(card).picks[q] === i);
       const words = make('span'); words.append(make('b', label), ...(best ? [make('em', 'Recommended')] : []), ...(more ? [make('small', more)] : []));
-      its.append(make('span', String(i + 1), 'no'), words, draw(GO[0]));
+      its.append(make('span', String(i + 1), 'no'), words, draw('<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>'));
       return its;
     }));
     return options.length ? [question(text), list] : [question(text)];
@@ -619,12 +627,11 @@ const VIEW = {
     return [its];
   },
 };
-const HINT = { ask: 'Or say it in your own words', pic: 'What do you think? Press a picture to talk about it', doc: 'What do you think?', app: 'What do you think?' };
+const HINT = { ask: 'Or say it in your own words', pic: 'Say something, or press a picture', doc: 'What do you think?', app: 'What do you think?' };
 const remember = (id) => { try { if (id) sessionStorage.setItem(`pane ${S.id}`, id); else sessionStorage.removeItem(`pane ${S.id}`); } catch { /* a browser that keeps nothing */ } };
 /** Shows what a card wants looked at, or puts it away where it stands there already. */
 function pane(card, go = false) {
   unhint(); shut();
-  hush();
   const was = paned?.id;
   if (was === card.id) { if (!go) unpane(); return; }
   paned = { id: card.id };
@@ -662,11 +669,11 @@ function fillPane(card) {
   const body = make('div', '', 'body');
   if (card.wants) body.append(question(big(card.wants)));
   body.append(...VIEW[card.look](card));
-  const foot = make('footer'); foot.hidden = true; const now = make('button', 'Send now'); now.type = 'button'; now.dataset.do = 'send'; foot.append(make('span'), now);
+  const foot = make('footer'); foot.hidden = true; const now = make('button', 'Send now'); now.type = 'button'; now.dataset.do = 'send'; foot.append(make('span'), now, make('span'));
   const words = P.querySelector('textarea') === document.activeElement;
-  const say = box(HINT[card.look], sayOf(card).text, (text) => keepSaying(card, (its) => { its.text = text; }), onward);
+  const say = box(HINT[card.look], sayOf(card).text, (text) => keepSaying(card, (its) => { its.text = text; }), onward, false);
   P.replaceChildren(head, body, say, foot);
-  count();
+  say.ready();
   if (words) say.querySelector('textarea').focus({ preventScroll: true });
   P.setAttribute('aria-label', card.title);
   if (held) (P.querySelector(`[data-do="${held}"]`) ?? P.querySelector('[data-do]')).focus({ preventScroll: true });
@@ -679,7 +686,7 @@ function follow() {
 }
 $('pane').onclick = (event) => {
   const its = event.target.closest('[data-do], [data-shot], [data-pick]');
-  if (!its || its.dataset.do === 'talk') return;
+  if (!its) return;
   const act = its.dataset.do;
   if (its.dataset.pick) { pick(Number(its.dataset.q), Number(its.dataset.pick)); return; }
   if (its.dataset.shot) full(Number(its.dataset.shot));
@@ -732,10 +739,10 @@ function pins() {
 function talk() {
   const its = inFull(); const foot = $('full').querySelector('.foot');
   if (!its || !foot) return;
-  hush();
   const film = $('full').querySelector('video'); const pin = its.shot.pins[spotAt];
   const put = (text) => keepSaying(its.card, () => { if (pin) pin.text = text; else { if (film && text && !its.shot.text) { film.pause(); its.shot.time = Math.round(film.currentTime * 10) / 10; } its.shot.text = text; } });
-  foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'What do you think? It notes the second' : 'What do you think? Press a spot to point at it', pin ? pin.text : its.shot.text, put, () => { if (spotAt >= 0) { point(-1); } else if (lens.i < its.card.files.length - 1) full(lens.i + 1); else $('full').close(); }));
+  foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'Say something about this moment' : 'Say something, or press a spot', pin ? pin.text : its.shot.text, put, () => { if (spotAt >= 0) { point(-1); } else if (lens.i < its.card.files.length - 1) full(lens.i + 1); else $('full').close(); }));
+  foot.firstChild.ready();
   if (typing()) foot.querySelector('textarea').focus({ preventScroll: true });
 }
 /** Goes to one spot, or with -1 to the whole. One that nothing was said of is gone. */
@@ -765,7 +772,6 @@ function full(to) {
 }
 $('full').onclick = (event) => {
   const act = event.target.closest('[data-do]')?.dataset.do;
-  if (act === 'talk') return;
   if (event.target.closest('.pin')) { point(Number(event.target.closest('.pin').dataset.pin)); return; }
   if (act === 'x' || (!act && event.target.classList.contains('stage') && lens.z === 1)) $('full').close();
   else if (act === 'in') zoom(lens.z * 1.5, 0, 0, true);
@@ -773,7 +779,7 @@ $('full').onclick = (event) => {
   else if (act === 'fit') zoom(1, 0, 0, true);
   else if (act) full(lens.i + Number(act));
 };
-$('full').onclose = () => { hush(); tidy(); $('full').replaceChildren(); count(); $('pane').querySelector(typing() ? 'textarea' : `[data-shot="${lens.i}"]`)?.focus({ preventScroll: true }); };
+$('full').onclose = () => { $('pane').querySelector('.say')?.carry?.(); tidy(); $('full').replaceChildren(); count(); $('pane').querySelector(typing() ? 'textarea' : `[data-shot="${lens.i}"]`)?.focus({ preventScroll: true }); };
 $('full').onkeydown = (event) => {
   const { key, target } = event;
   if (target.value) return;
@@ -807,7 +813,9 @@ addEventListener('resize', () => { if ($('full').open) place(); });
 
 /**
  * The way into the chat, where there is one: a second script of this page may set it to `{ send: async (text) => true | false,
- * listen: null | (onWords) => stop }`. `onWords` gets all that was heard since it began. Without it a message is copied, and the chat opens.
+ * listen: null | (onWords, onEnd) => stop }`. `onWords(text, final)` gets all that was heard since the last final words, also while it is still a
+ * guess; an empty text says that it listens now. `onEnd(why)` says that it ended by itself, with a sentence for the person or with none.
+ * Without a door a message is copied, and the chat opens; without `listen` there is no microphone.
  */
 let door = null;
 const MOST = 4000; // bytes that one message into the chat may have
@@ -858,7 +866,7 @@ function letters() {
   return list.map((one) => ({ ...one, text: `${head}\n\n${one.text}` }));
 }
 async function send() {
-  hush();
+  await hear?.stop();
   const list = letters();
   if (!list.length || $('pane').dataset.busy) return;
   const whole = list.map((one) => one.text).join('\n\n');
@@ -884,47 +892,114 @@ function sent(word, text, chat) {
   if (to.href && word.startsWith('Copied')) to.click();
 }
 
-let hush = () => {}; // ends listening, where somebody is listened to
+let hear = null; // who listens now: one talk for everything, while the eye moves from thing to thing
+const split = (text) => text.trim().split(/\s+/).filter(Boolean);
+/** The words go to what is open. After a move those of the next half second still belong to what was left. */
+function listen(first) {
+  let port = first; let old = null; let cut = 0; let all = ''; let timer; let over = false; let stop;
+  const rest = () => (cut ? split(all).slice(cut).join(' ') : all);
+  const settle = () => { clearTimeout(timer); if (!old) return; const was = old; old = null; was.take(rest()); was.end(); cut = split(all).length; };
+  const end = (why = '') => { if (over) return; over = true; settle(); if (rest()) port.take(rest()); hear = null; port.end(why); };
+  const halt = async () => { try { (await stop)?.(); } catch { /* it has ended */ } };
+  hear = {
+    on: false,
+    to(next) { settle(); old = port; port = next; port.draw(); timer = setTimeout(settle, 500); },
+    /** At once, with what was heard so far; or patiently, for the last words to come in. */
+    hush() { end(); halt(); },
+    async stop() { await Promise.race([halt(), new Promise((go) => setTimeout(go, 1500))]); end(); },
+  };
+  port.draw();
+  const on = (text, final = false) => { if (over) return; hear.on = true; if (!text) { port.draw(); return; } all = text; if (final) { (old ?? port).take(rest()); all = ''; cut = 0; } else (old ?? port).hint(rest()); };
+  try { stop = door.listen(on, end); Promise.resolve(stop).catch(() => end('That didn’t work. Press the microphone to try again.')); } catch { end('That didn’t work. Press the microphone to try again.'); }
+}
+const hush = () => hear?.hush();
+/** Each word that arrives lifts the line; silence is dots. The page never gets the sound itself. */
+function wave(canvas) {
+  const bars = []; let up = 0; let done = false; let last = 0;
+  const tick = (now) => {
+    if (done) return;
+    requestAnimationFrame(tick);
+    if (now - last < 70) return;
+    last = now;
+    const [w, h, d] = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1]; const n = Math.floor(w / 6);
+    if (!n) return;
+    if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+    bars.push(up > 0.05 ? up * (0.45 + Math.random() * 0.55) : 0); up *= 0.86; while (bars.length > n) bars.shift();
+    const pen = canvas.getContext('2d');
+    pen.setTransform(d, 0, 0, d, 0, 0); pen.clearRect(0, 0, w, h); pen.fillStyle = getComputedStyle(canvas).color;
+    for (let i = 0; i < n; i++) { const high = Math.max(2, (bars[bars.length - n + i] || 0) * (h - 4)); pen.beginPath(); pen.roundRect(i * 6 + 2, (h - high) / 2, 2, high, 1); pen.fill(); }
+  };
+  requestAnimationFrame(tick);
+  return { hit: (by) => { up = Math.min(1, Math.max(up, 0.45) + by); }, end: () => { done = true; } };
+}
 const MIC = '<path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
-const GO = ['<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>', '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/>', '<path d="M5 12.5l4.5 4.5L19 7.5"/>'];
-/** The box as in the chat: type, or press the microphone and talk. Enter goes on. */
-function box(hint, text, put, next) {
-  const form = make('form', '', 'say'); const area = make('textarea'); area.rows = 1; area.placeholder = hint; area.setAttribute('aria-label', hint); area.value = text; area.dir = 'auto';
-  const fit = () => { area.style.height = 'auto'; area.style.height = `${Math.min(area.scrollHeight, 132)}px`; };
-  const set = (words) => { area.value = words; put(words); fit(); };
-  const go = make('button', '', 'send'); go.append(draw(GO[2])); go.setAttribute('aria-label', 'Keep');
-  form.append(area);
+/** The box as in the app: type, or press the microphone and talk. What sends stands there once there is something to send. Enter goes on. */
+function box(hint, text, put, next, own = true) {
+  const form = make('form', '', 'say'); const [inside, wrap, acts] = [make('div', '', 'in'), make('div', '', 'wr'), make('div', '', 'acts')];
+  const area = make('textarea'); area.rows = 1; area.placeholder = hint; area.setAttribute('aria-label', hint); area.value = text; area.dir = 'auto';
+  const heard = make('div', '', 'hears'); const why = make('span', '', 'why'); why.setAttribute('role', 'status');
+  const go = make('button', '', 'send'); go.append(draw('<path d="M12 19V5.5M6 11.5l6-6 6 6"/>')); go.setAttribute('aria-label', 'Keep'); go.hidden = true;
+  wrap.append(area, heard); inside.append(wrap, acts); form.append(inside, why);
+  const fit = () => {
+    if (!area.value) form.classList.remove('tall');
+    area.style.height = 'auto';
+    if (area.value && area.scrollHeight > 30 && !form.classList.contains('tall')) { form.classList.add('tall'); area.style.height = 'auto'; }
+    area.style.height = `${Math.min(area.scrollHeight, 154)}px`;
+  };
+  const set = () => { fit(); if (own) go.hidden = !area.value.trim(); else count(); };
+  let typed = null;
   if (door?.listen) {
-    const mic = button('Talk', MIC, 'talk'); form.append(mic);
-    mic.onclick = () => {
-      if (form.classList.contains('live')) { hush(); return; }
-      hush();
-      const base = area.value && !/\s$/.test(area.value) ? `${area.value} ` : area.value;
-      let stop;
-      hush = () => { hush = () => {}; form.classList.remove('live'); try { stop?.(); } catch { /* it has ended */ } };
-      form.classList.add('live');
-      try { stop = door.listen((words) => { if (form.isConnected) set(base + words); }); } catch { hush(); }
+    const tool = (word, name) => { const its = make('button', '', name); its.type = 'button'; its.setAttribute('aria-label', word); hints(its, word, false); return its; };
+    const line = make('canvas', '', 'wave'); const mic = tool('Dictate', 'mic'); mic.append(draw(MIC)); const stop = tool('Stop dictating', 'stop'); stop.append(make('i'));
+    acts.append(line, mic, stop);
+    // This box as the place where words land: where the cursor is, not only at the end.
+    const port = () => {
+      let [before, after, guess] = [area.value.slice(0, area.selectionStart), area.value.slice(area.selectionEnd), ''];
+      const moves = wave(line);
+      const join = (words) => (!before || /\s$/.test(before) ? words.replace(/^\s+/, '') : words && !/^[\s.,!?;:،؟]/.test(words) ? ` ${words}` : words);
+      const draw = () => {
+        const sure = before + join(guess); area.value = sure + after; area.setSelectionRange(sure.length, sure.length); put(area.value);
+        const caret = make('b');
+        if (area.value) heard.replaceChildren(before, make('i', join(guess)), caret, after); else heard.replaceChildren(caret, make('em', hear?.on ? 'Listening…' : 'One moment…'));
+        heard.scrollTop = Math.max(0, caret.offsetTop - heard.clientHeight + 30);
+        set();
+      };
+      typed = () => { before = area.value.slice(0, area.selectionStart); after = area.value.slice(area.selectionStart); guess = ''; draw(); };
+      form.classList.add('live'); why.textContent = '';
+      return {
+        draw,
+        hint(words) { if (words.length !== guess.length) moves.hit(0.25 + Math.min(0.4, Math.abs(words.length - guess.length) / 20)); guess = words; draw(); },
+        take(words) { before += join(words); guess = ''; draw(); },
+        end(text) { moves.end(); typed = null; form.classList.remove('live'); why.textContent = text || ''; if (form.isConnected) { set(); area.scrollTop = area.scrollHeight; } },
+      };
     };
+    form.carry = () => hear?.to(port());
+    mic.onclick = () => { if (hear) return; listen(port()); area.focus({ preventScroll: true }); };
+    stop.onclick = () => { hear?.stop(); area.focus({ preventScroll: true }); };
   }
-  form.append(go);
-  area.oninput = () => set(area.value);
-  area.onkeydown = (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); next(); } else if (!area.value && /^[1-9]$/.test(event.key) && !$('full').open && pick(0, Number(event.key) - 1)) event.preventDefault(); };
+  acts.append(go);
+  area.oninput = () => { put(area.value); why.textContent = ''; typed?.(); set(); };
+  area.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); next(); } else if (event.key === 'Escape' && hear && !$('full').open) { event.stopPropagation(); hear.stop(); } else if (!area.value && /^[1-9]$/.test(event.key) && !$('full').open && pick(0, Number(event.key) - 1)) event.preventDefault();
+  };
   form.onsubmit = (event) => { event.preventDefault(); next(); };
-  requestAnimationFrame(fit);
+  form.onclick = (event) => { if (!event.target.closest('button, textarea')) area.focus(); };
+  form.ready = () => { set(); form.carry?.(); };
   return form;
 }
 const typing = () => !matchMedia('(pointer:coarse)').matches;
-/** The round button goes on to the next one, and after the last it sends all of it. */
+/** What sends goes on to the next thing that waits, and after the last it sends all of it. */
 function count() {
-  const P = $('pane'); const go = P.querySelector('.send'); const foot = P.querySelector('footer');
-  P.querySelectorAll('.shot').forEach((its, i) => { const card = asking().find((one) => one.id === paned?.id); its.classList.toggle('told', spoken(told[card?.id]?.shots[card?.files[i]?.name])); });
-  if (!go || !foot) return;
-  const n = ready().length; const last = !unsaid().length; const parts = last && n ? letters().length : 1;
-  const word = !last ? 'Next' : parts > 1 ? `Send ${parts} messages to the chat` : n > 1 ? `Send all ${n} to the chat` : 'Send to the chat';
-  if (go.dataset.word !== word) { go.dataset.word = word; go.replaceChildren(draw(GO[last ? 1 : 0])); go.setAttribute('aria-label', word); hints(go, word, false); }
-  go.classList.toggle('all', last); go.disabled = last && !n;
-  foot.hidden = !n || last;
+  const P = $('pane'); const go = P.querySelector('.send'); const foot = P.querySelector('footer'); const card = asking().find((one) => one.id === paned?.id);
+  P.querySelectorAll('.shot').forEach((its, i) => its.classList.toggle('told', spoken(told[card?.id]?.shots[card?.files[i]?.name])));
+  if (!go || !foot || !card) return;
+  const n = ready().length; const last = !unsaid().length; const parts = n ? letters().length : 1;
+  const word = !last ? 'Keep and go on' : parts > 1 ? `Send ${parts} messages to the chat` : n > 1 ? `Send all ${n} to the chat` : 'Send to the chat';
+  if (go.dataset.tip !== word) { go.setAttribute('aria-label', word); hints(go, word, false); }
+  go.hidden = !(hasSaid(card) || (last && n));
+  foot.hidden = !n || (last && n === 1 && parts === 1);
   foot.firstChild.textContent = `${many(n, 'answer')} ready`;
+  foot.children[1].hidden = last; foot.lastChild.hidden = !last; foot.lastChild.textContent = parts > 1 ? `Go as ${parts} messages` : 'Go as one message';
 }
 function onward() {
   const list = asking(); const rest = unsaid();
@@ -973,20 +1048,68 @@ document.addEventListener('click', (event) => {
   else if (event.target.closest('.card :is([data-tip], b, small)')) el.querySelector('a.go')?.click();
 });
 
+/** A version went out: shown once, and then the look goes on to what is worked on now. */
+function celebrate(name) {
+  won = { name };
+  const on = (ms, go) => setTimeout(() => { if (won?.name === name) go(); }, still.matches ? 0 : ms);
+  on(900, () => { won.line = true; frame(); });
+  on(2050, () => { won.out = true; frame(); });
+  setTimeout(() => { if (won?.name !== name) return; won = null; if (see === name && S.current !== name) show(S.current); else frame(); }, 5200);
+}
+
+// A fold opens where one is. From there the line is held and pulled, runs on a little when let go, and the wheel moves it too.
+let pull = 0; let settles = 0; let grab = null; let pulled = false; let run = 0;
+function stay() {
+  const R = $('road');
+  if (!open) return;
+  R.scrollLeft = (open === 'l' ? R.scrollWidth - R.clientWidth : 0) - pull;
+  if (performance.now() < settles) requestAnimationFrame(stay);
+}
+/** Lays a fold out, or puts it back. */
+function lie(side) {
+  open = side; pull = 0; cancelAnimationFrame(run); settles = performance.now() + (still.matches ? 30 : 660);
+  frame();
+  if (open) requestAnimationFrame(stay); else $('road').scrollLeft = 0;
+}
+{
+  const R = $('road');
+  const by = (x) => { if (performance.now() < settles) pull += x; else R.scrollLeft -= x; };
+  R.ondragstart = () => false;
+  R.onpointerdown = (event) => { pulled = false; cancelAnimationFrame(run); if (event.pointerType === 'mouse' && !event.button) grab = { from: event.clientX, at: event.clientX, time: event.timeStamp, speed: 0, on: false }; };
+  addEventListener('pointermove', (event) => {
+    if (!grab) return;
+    if (!event.buttons) { grab = null; R.classList.remove('held'); return; }
+    const x = event.clientX - grab.at;
+    if (!grab.on) {
+      if (Math.abs(event.clientX - grab.from) < 6) return;
+      if (!open) { const side = x > 0 ? 'l' : 'r'; if (R.querySelector(`.fold.${side}`).classList.contains('no')) return; lie(side); }
+      grab.on = true; R.classList.add('held'); getSelection()?.removeAllRanges();
+    }
+    by(x);
+    const time = Math.max(1, event.timeStamp - grab.time);
+    Object.assign(grab, { speed: grab.speed * 0.6 + (x / time) * 0.4, at: event.clientX, time: event.timeStamp });
+  });
+  addEventListener('pointerup', (event) => {
+    const its = grab; grab = null; R.classList.remove('held');
+    if (!its?.on) return;
+    // The press that ends a pull opens nothing.
+    pulled = true; setTimeout(() => { pulled = false; }, 60);
+    if (still.matches || event.timeStamp - its.time > 80) return;
+    let speed = its.speed * 1.25; let last = performance.now();
+    const on = (now) => { const time = Math.min(40, now - last); last = now; by(speed * time); speed *= 0.996 ** time; if (Math.abs(speed) > 0.03 && open) run = requestAnimationFrame(on); };
+    run = requestAnimationFrame(on);
+  });
+  R.addEventListener('wheel', (event) => { if (!open || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return; event.preventDefault(); cancelAnimationFrame(run); by(-event.deltaY); }, { passive: false });
+}
 $('road').onclick = (event) => {
   const one = event.target.closest('button');
-  if (!one) return;
-  if (one.dataset.fold) {
-    open = open === one.dataset.fold ? '' : one.dataset.fold;
-    frame();
-    const go = () => $('road').scrollTo({ left: open === 'r' ? $('road').scrollWidth : 0, behavior: still.matches ? 'auto' : 'smooth' });
-    go(); if (open) setTimeout(go, 640);
-    return;
-  }
+  if (pulled || !one) return;
+  if (one.dataset.fold) { lie(open === one.dataset.fold ? '' : one.dataset.fold); return; }
   const index = (name) => S.iterations.findIndex((its) => its.name === name);
   const was = shown().name; const laid = open !== '';
-  open = ''; $('road').scrollLeft = 0; won = null;
-  if (one.dataset.name !== was) show(one.dataset.name, index(one.dataset.name) < index(was) ? -1 : 1); else if (laid) frame();
+  won = null;
+  if (laid) lie('');
+  if (one.dataset.name !== was) show(one.dataset.name, index(one.dataset.name) < index(was) ? -1 : 1);
 };
 
 // The one tooltip. Never on touch, where a press opens the thread.
@@ -1034,7 +1157,7 @@ document.addEventListener('pointerover', (event) => {
 document.addEventListener('focusin', ({ target }) => { if (!target.matches(':focus-visible')) return; const its = target.closest('.card')?.querySelector('b') ?? target; if (saying(its)) hint(its); });
 for (const name of ['focusout', 'pointerdown', 'pointerleave']) document.addEventListener(name, unhint);
 document.addEventListener('scroll', unhint, true);
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { unhint(); shut(); } });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { unhint(); shut(); if (open && !paned) lie(''); } });
 // What moved while they were away keeps its dot until they leave again.
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const one of cards.values()) { one.moved = false; one.el.classList.remove('moved'); } else if (waiting) take(waiting); });
 setInterval(() => { if (!document.hidden) for (const one of cards.values()) paint(one, one.el.classList.contains('new')); }, 30000);

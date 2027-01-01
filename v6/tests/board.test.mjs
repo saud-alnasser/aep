@@ -620,3 +620,15 @@ test('the chat of its project is known from its own wake, never from words that 
   at.chat.person(wake('chan_01Shop'));
   assert.equal(chat(), 'https://claude.ai/code/project/chan_01Shop');
 });
+
+test('the page names no movement twice, and calls nothing that is not there', () => {
+  const page = fs.readFileSync(path.join(HERE, 'lib/board.html'), 'utf8');
+  const names = [...page.matchAll(/@keyframes ([\w-]+)/g)].map((one) => one[1]);
+  assert.ok(names.length > 5);
+  assert.deepEqual(names.filter((one, i) => names.indexOf(one) !== i), []);
+  const script = page.slice(page.indexOf('<script>')).replace(/\/\/ .*|\/\*[\s\S]*?\*\//g, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
+  const called = new Set([...script.matchAll(/(?<![.\w$'`-])([a-z]\w*)\(/g)].map((one) => one[1]));
+  const known = /^(if|for|while|switch|catch|return|typeof|await|async|function|super|calc|url|var|rgb|translate|translateX|translateY|scale|rotate|stop|go|on|take|get|set)$/;
+  const missing = [...called].filter((name) => !known.test(name) && !(name in globalThis) && !/^(addEventListener|matchMedia|getSelection|getComputedStyle|requestAnimationFrame|cancelAnimationFrame)$/.test(name) && !new RegExp(`(?:function |const |let |[,(\\[{] *)${name}\\b(?! *\\()|function ${name}\\(|^ *${name}\\([^)]*\\) \\{`, 'm').test(script));
+  assert.deepEqual(missing, []);
+});

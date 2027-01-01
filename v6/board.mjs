@@ -16,6 +16,7 @@ import { board, inside, where } from './lib/board.mjs';
 const test = Boolean(process.env.AEP_TEST_ROOT);
 const IDLE = test && Number(process.env.AEP_BOARD_IDLE) || 10 * 60_000;
 const LOOK = 400;
+const AGAIN = 90; // after a change, until it is looked at whether the files have settled
 const here = process.argv.includes('--here');
 const folder = path.resolve(process.argv.slice(2).find((one) => !one.startsWith('--')) ?? '.');
 if (!fs.existsSync(folder)) { console.error(`${folder} is not there.`); process.exit(1); }
@@ -125,8 +126,10 @@ function serve(port) {
       const line = net.connect({ host: hostname.replace(/[[\]]/g, ''), port: Number(at) || (protocol === 'https:' ? 443 : 80), timeout: 1000 }).on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false));
     }
   };
+  let soon = null;
   const look = (atOnce) => {
     try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 12 === 0) knock(); if (next) wait = Math.min(wait, PULLS / 10); if (Date.now() - asked > wait) pull(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
+    if (its.stirs && timer) { clearTimeout(soon); soon = setTimeout(look, AGAIN, false); }
   };
   /** A file as it is, or the part of it that a film player asks for. */
   const pour = (file, kind, head, ask, answer) => {
