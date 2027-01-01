@@ -36,6 +36,9 @@ is an answer. Each job has a folder of its own too, so two chats never collide.
 version will do, with what you didn't think of. You agree to it. A wish on the way goes to the next version, "do this
 first" goes to the top, and "how far are we?" is counted, never guessed. What was accepted stays, and is changed only on purpose.
 
+Say "show me the board", and a page on your computer shows each line of it as a card: Next, Working, Checking, Done. The cards
+move by themselves as the files of the project change. It uses no tokens, and nothing of it leaves your computer.
+
 In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
 Every change that isn't small gets one look by an agent that didn't make it.
 
@@ -104,6 +107,7 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
 - In another tool than Claude Code the pages work, since they are plain text: have it read `v6/pages/aep.md` first. The
   programs don't, and so neither do the stops, nor what comes back after a long chat is shortened.
 - Your wishes and notes stand on this computer alone. AEP makes no copy of them elsewhere.
+- The board knows who is at work only from chats of Claude Code on this computer. What it can't know surely it leaves out.
 - No program clears anything away. The agent removes a finished job's work folder with Git, after a look at what is only
   there.
 - A line that somebody changed on the private page is put right when your computer next sends something there, not at once.

@@ -36,9 +36,11 @@ const address = (port) => `http://127.0.0.1:${port}/`;
 
 const page = fs.readFileSync(path.join(import.meta.dirname, 'lib/board.html'), 'utf8').replace(/\r\n/g, '\n');
 const sum = (tag) => `'sha256-${createHash('sha256').update(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(page)[1]).digest('base64')}'`;
+// A board that an older release started isn't taken for this one.
+const NAME = `${id} ${createHash('sha256').update(page).digest('hex').slice(0, 12)}`;
 const HEAD = {
   'Content-Security-Policy': `default-src 'none'; script-src ${sum('script')}; style-src ${sum('style')}; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cache-Control': 'no-store', 'aep-board': id,
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cache-Control': 'no-store', 'aep-board': NAME,
 };
 
 /** The page, what it shows, and the one thing it can ask for: to open what a card says is to be tried. */
@@ -108,7 +110,7 @@ function serve(port) {
 async function begin() {
   for (const port of ports) {
     try { await serve(port); return { port, mine: true }; } catch (error) { if (!/^(EADDRINUSE|EACCES)$/.test(error.code)) throw error; }
-    if (await who(port) === id) return { port, mine: false };
+    if (await who(port) === NAME) return { port, mine: false };
   }
   throw new Error(`None of its ports is free: ${ports.join(', ')}.`);
 }
@@ -120,7 +122,7 @@ if (here || process.stdout.isTTY) {
   if (!mine) process.exit(0);
   for (const sign of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sign, () => process.exit(0));
 } else {
-  const find = async () => { for (const port of ports) if (await who(port) === id) return port; return null; };
+  const find = async () => { for (const port of ports) if (await who(port) === NAME) return port; return null; };
   let port = await find();
   const ran = Boolean(port);
   if (!port) {

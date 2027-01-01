@@ -44,12 +44,14 @@ so. A new idea of yours goes under `next` or `someday`, and is recommended at th
 | it should be different | change the line, was / is, and take its tick off |
 | leave it out, or close now | to `next` or `someday` with the reason; say what will be missing |
 | "how far are we?" | `node "<AEP>/lib/finish.mjs" <folder>`, then what is in repair, what comes next and what waits for them. Never from memory |
+| "show me the board" | `node "<AEP>/board.mjs" <folder>`, for the project this chat works in, and give them the address it prints. It follows the files by itself: never write to it, refresh it or look at it for them |
 
 - A wish is in the file in the turn it was said. The change goes in at once by itself, or, where main is
   protected, with the next pull request; drop no branch that holds one.
 - **Jobs:** each can go into main alone and somebody can see it work, so cut by what people get, never by
   layers. The riskiest first, then what others wait for; side by side where they don't touch the same
-  files. Only the next few have a page; it says which line it `serves`.
+  files. Only the next few have a page; it says which line it `serves`, and `needs you` while
+  something waits for them, such as a thing to try.
 - A line is ticked in the change that brings it into main, with what showed it. Two changes met there:
   take the newest main and keep both.
 - **After each part they can try,** show it, and propose at most a few changes: in, out or swapped, with the

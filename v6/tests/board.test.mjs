@@ -397,3 +397,33 @@ test('started by an agent it goes on by itself and gives the address back', asyn
   await new Promise((done) => { setTimeout(done, 2500); });
   await assert.rejects(ask(port));
 });
+
+test('a title from a file is text on the page, never markup, and nothing is loaded from elsewhere', async () => {
+  const bad = 'Bread <img src=x onerror=alert(1)></script><script>alert(2)</script>';
+  const at = await shop({ '.aep/finish.md': PAGE.replace('Pay by card', bad) });
+  assert.equal(at.card(bad).title, bad);
+  const { port } = await open(at);
+  const { text, headers } = await ask(port);
+  assert.ok(!text.includes('Bread'));
+  // Markup is made in one place, from what the page itself holds.
+  assert.equal(text.match(/innerHTML|insertAdjacentHTML|outerHTML|document\.write/g).length, 1);
+  assert.match(text, /const draw = \(inner[^\n]*innerHTML = `<svg/);
+  assert.doesNotMatch(text, /draw\([^)]*(?:card|one|version|S)\./);
+  assert.doesNotMatch(text, /(?:src|href)="(?!data:)|url\(|@import| style="| on\w+="/);
+  assert.match(headers['content-security-policy'], /script-src 'sha256-[^' ]+'(?:;|$)/);
+});
+
+test('the set-up brings the board and its notes in, changes nothing the second time, and takes both out', () => {
+  const at = toy();
+  all.push(at);
+  const file = path.join(at.env.CLAUDE_CONFIG_DIR, 'settings.json');
+  const set = (...more) => { const its = at.run('setup.mjs', {}, more); assert.equal(its.code, 0, its.err); return its.out; };
+  const noted = () => Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).hooks ?? {}).filter(([, list]) => JSON.stringify(list).includes('note.mjs')).map(([name]) => name).sort();
+  set();
+  assert.deepEqual(noted(), ['SessionEnd', 'SessionStart', 'Stop', 'SubagentStart', 'SubagentStop']);
+  for (const name of ['board.mjs', 'lib/board.mjs', 'lib/board.html', 'hooks/note.mjs']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'six', name)), name);
+  assert.match(set(), /Nothing to change/);
+  set('--away');
+  assert.deepEqual(noted(), []);
+  assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'six/board.mjs')));
+});

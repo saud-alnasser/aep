@@ -37,6 +37,15 @@ something behaves inside a page or a command that is listed. Others who change t
 changes are laid against the lists (`pages/work/with-others.md`). A project on its way is brought there by `pages/work/half-built.md`.
 *TRIED*
 
+**The board** (`board.mjs`, `lib/board.mjs`, `lib/board.html`, `hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from the
+finish line, the jobs' pages, Git's own files, the last checks and the chats' transcripts; no model takes part, and it writes nothing into the
+project. Two things stand in no file, which chats are open and which helpers began and ended, so a hook notes a line for each under
+`~/.aep/state/board/`, only where there is a finish line, and after Claude has gone on. It looks 2.5 times a second while a page is open, not at all
+otherwise, and ends 10 minutes after the last one closed. What isn't surely known is left out: the ring of a card is jobs in main
+plus the steps of a running job's own task list, and goes back where steps are added. A card asks "How was it?" once its thing to try was
+opened, until its line changes or the person wrote in that chat; whether that message was the answer no program can say. It runs no command out of a
+project's files, and opens only web addresses and files inside the project, never through its own address.
+
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
 and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of
 more changed tests; neither version broke anything, so whether it breaks less is open.*
