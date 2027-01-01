@@ -40,8 +40,8 @@ for (const mode of ['dark', 'light']) {
   // The same corners as the other pictures have.
   await page.send('Page.navigate', { url: 'about:blank' }); await rest(300);
   await page.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-  await page.run(`document.body.style.margin = 0; document.body.innerHTML = '<img width="1140" style="display:block;border-radius:27px" src="data:image/png;base64,${data}">'`); await rest(500);
-  fs.writeFileSync(path.join(here, `board-${mode}.png`), Buffer.from(await shot(), 'base64'));
+  await page.run(`document.body.style.margin = 0; document.body.innerHTML = '<div style="height:606px;overflow:hidden;border-radius:27px"><img width="1140" style="display:block" src="data:image/png;base64,${data}"></div>'`); await rest(500);
+  fs.writeFileSync(path.join(here, `board-${mode}.png`), Buffer.from(await shot({ clip: { x: 0, y: 0, width: 1140, height: 606, scale: 1 } }), 'base64'));
   await page.end();
 }
 board.kill();

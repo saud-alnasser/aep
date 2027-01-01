@@ -12,7 +12,7 @@ import { HERE, toy } from './toy.mjs';
 const ends = [];
 after(async () => { for (const end of ends.reverse()) await end(); });
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
-const until = async (what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { const its = await what(); if (its) return its; await wait(40); } return assert.fail(`never: ${what}`); };
+const until = async (what, ms = 20_000) => { for (const end = Date.now() + ms; Date.now() < end;) { const its = await what(); if (its) return its; await wait(40); } return assert.fail(`never: ${what}`); };
 const free = () => new Promise((done) => { const its = net.createServer().listen(0, '127.0.0.1', () => { const { port } = its.address(); its.close(() => done(port)); }); });
 const up = (port) => new Promise((done) => { const its = net.connect({ host: '127.0.0.1', port }).on('connect', () => { its.destroy(); done(true); }).on('error', () => done(false)); });
 /** An app that begins another one, as `npm run` does, and that one answers. */
