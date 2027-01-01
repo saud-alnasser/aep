@@ -130,7 +130,7 @@ function lie(side) { open = side; cancelAnimationFrame(run); frame(); }
   R.addEventListener('scroll', fade, { passive: true });
   // Pressing anywhere else folds it again.
   document.addEventListener('click', (event) => { if (open && !pulled && !R.contains(event.target)) lie(''); });
-  R.onpointerdown = (event) => { pulled = false; cancelAnimationFrame(run); if (event.pointerType === 'mouse' && !event.button) grab = { from: event.clientX, at: event.clientX, time: event.timeStamp, speed: 0, on: false }; };
+  R.onpointerdown = (event) => { pulled = false; cancelAnimationFrame(run); if (event.isPrimary && !event.button && (event.pointerType === 'mouse' || !open)) grab = { from: event.clientX, at: event.clientX, time: event.timeStamp, speed: 0, on: false }; };
   addEventListener('pointermove', (event) => {
     if (!grab) return;
     if (!event.buttons) { grab = null; R.classList.remove('held'); return; }
@@ -144,6 +144,8 @@ function lie(side) { open = side; cancelAnimationFrame(run); frame(); }
     const time = Math.max(1, event.timeStamp - grab.time);
     Object.assign(grab, { speed: grab.speed * 0.6 + (x / time) * 0.4, at: event.clientX, time: event.timeStamp });
   });
+  // A finger that goes on to scroll the page lets go of it.
+  addEventListener('pointercancel', () => { grab = null; R.classList.remove('held'); });
   addEventListener('pointerup', (event) => {
     const its = grab; grab = null; R.classList.remove('held');
     if (!its?.on) return;

@@ -11,7 +11,7 @@ The project belongs to someone else: `work/someone-elses-project.md`, and nothin
 
 - **Nobody but the person, and the project is theirs.** Until they said once whether `.aep/` goes into it, the
   pages stand in `~/.aep/outside/<owner-name>/`. Yes: they move in.
-- **All do:** `finish.md` and `features.md` are shared. `project.md` names who agrees to the lines, as
+- **All do:** `finish.md`, `features/` and `iterations.md` are shared. `project.md` names who agrees to the lines, as
   `- decides: <name>`; anybody else's wish goes under `next` with their name, and is no line until that one said so.
 - **Some do:** who doesn't never has to write in `.aep/`, and isn't asked to. You look after the pages.
 
@@ -25,7 +25,7 @@ Before you start, and before an iteration closes, look at what came into main si
 
 - It does what a line says: try it, then tick the line.
 - It touches a line that is done or an accepted feature: try that one again.
-- It is a new feature: "Found, not agreed" in `features.md`, and said once to who decides.
+- It is a new feature: a page with "Found, not agreed", and said once to who decides.
 - It is an urgent repair or upkeep: nothing to write.
 
 ## Issues, boards and pull requests

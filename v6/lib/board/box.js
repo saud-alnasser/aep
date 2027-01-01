@@ -3,12 +3,14 @@ const split = (text) => text.trim().split(/\s+/).filter(Boolean);
 /** The words go to what is open. After a move those of the next half second still belong to what was left. */
 function listen(first) {
   let port = first; let old = null; let cut = 0; let all = ''; let timer; let over = false; let stop;
+  const blue = setTimeout(() => { if (!hear?.on) port.blue(false); }, 150);
+  const lost = setTimeout(() => { if (!over && !hear.on) { const its = port; leave(); its.end('The dictation isn’t connecting. What you wrote is kept. Press the microphone to try again.'); } }, 15000);
   const rest = () => (cut ? split(all).slice(cut).join(' ') : all);
   const settle = () => { clearTimeout(timer); if (!old) return; const was = old; old = null; was.take(rest()); was.end(); cut = split(all).length; };
-  const end = (why = '') => { if (over) return; over = true; settle(); if (rest()) port.take(rest()); hear = null; port.end(why); };
+  const end = (why = '') => { if (over) return; over = true; clearTimeout(blue); clearTimeout(lost); settle(); if (rest()) port.take(rest()); hear = null; port.end(why); };
   const halt = async () => { try { await (await stop)?.(); } catch { /* it has ended */ } };
   /** At once: what was heard stays as it stands there. */
-  const leave = () => { if (over) return; over = true; clearTimeout(timer); old?.end(); hear = null; port.end(); halt(); };
+  const leave = () => { if (over) return; over = true; for (const one of [blue, lost, timer]) clearTimeout(one); old?.end(); hear = null; port.end(); halt(); };
   hear = {
     on: false, ends: false, leave,
     /** Takes back what was heard. */
@@ -17,10 +19,10 @@ function listen(first) {
     hold() { settle(); cut = split(all).length; },
     to(next) { settle(); old = port; port = next; port.draw(); timer = setTimeout(settle, 500); },
     /** Patiently: the last words are still to come in. */
-    async stop() { hear.ends = true; port.ending(); await Promise.race([halt(), new Promise((go) => setTimeout(go, 1500))]); end(); },
+    async stop() { hear.ends = true; port.ending(); await Promise.race([halt(), new Promise((go) => setTimeout(go, 2500))]); end(); },
   };
   port.draw();
-  const on = (text, final = false) => { if (over) return; hear.on = true; if (!text) { port.draw(); return; } all = text; if (final) { (old ?? port).take(rest()); all = ''; cut = 0; } else (old ?? port).hint(rest()); };
+  const on = (text, final = false) => { if (over) return; if (!hear.on) { hear.on = true; port.blue(false); } if (!text) { port.draw(); return; } all = text; if (final) { (old ?? port).take(rest()); all = ''; cut = 0; } else (old ?? port).hint(rest()); };
   try { stop = door.listen(on, end); Promise.resolve(stop).catch(() => end('That didn’t work. Press the microphone to try again.')); } catch { end('That didn’t work. Press the microphone to try again.'); }
 }
 /** Sent while talking: the words turn certain and stand for a moment before the box folds. */
@@ -75,18 +77,21 @@ function box(hint, text, put, next) {
   let typed = null; let moved = null;
   if (door?.listen) {
     const wire = make('canvas', '', 'wave'); const mic = button('Dictate', MIC, '', 'mic'); const stop = button('Stop dictating', '', '', 'stop'); stop.append(make('i')); mic.append(make('i', '', 'ring'));
-    for (const its of [mic, stop]) hints(its, its.getAttribute('aria-label'), false);
+    const names = (its, word) => { its.setAttribute('aria-label', word); hints(its, word, false); };
+    names(mic, 'Dictate'); names(stop, 'Stop dictating');
     acts.append(wire, mic, stop);
     // This box as the place where words land: where the cursor is, not only at the end.
     const port = () => {
       const was = [area.value, area.selectionStart];
       let [before, after, guess, soft] = [area.value.slice(0, area.selectionStart), area.value.slice(area.selectionEnd), '', null];
       const moves = wave(wire, () => hear?.on);
+      let folded = false; let over = false;
+      const fold = () => { if (folded || over) return; folded = true; form.classList.remove('live', 'join'); form.classList.add('closing'); mic.classList.add('on'); set(); };
       let said = false; // since the cursor stands here
       const join = (words) => (!before || /\s$/.test(before) ? words.replace(/^\s+/, '') : words && !/^[\s.,!?;:،؟]/.test(words) ? ` ${words}` : words);
       const show = () => {
         const more = join(guess); const gap = said && /^[\p{L}\p{N}]/u.test(after) && !/\s$/.test(before + more) ? ' ' : ''; const whole = before + more + gap + after; const at = before.length + more.length;
-        form.classList.toggle('join', !hear?.on);
+        form.classList.toggle('join', !folded && !hear?.on); names(mic, hear && !hear.on ? 'Stop dictating' : 'Dictate');
         if (area.value !== whole) area.value = whole;
         if (area.selectionStart !== at || area.selectionEnd !== at) area.setSelectionRange(at, at);
         put(whole);
@@ -102,18 +107,20 @@ function box(hint, text, put, next) {
         hear?.hold(); guess = ''; said = false; before = now.slice(0, at); after = now.slice(at); show();
       };
       moved = () => { if (area.selectionStart === area.selectionEnd && area.selectionEnd !== (before + join(guess)).length) typed(); };
-      form.classList.add('live'); why.textContent = '';
+      form.classList.add('live'); mic.classList.toggle('on', Boolean(was[0].trim())); why.textContent = '';
       return {
         draw: show,
         hint(words) { if (words.length !== guess.length) moves.hit(0.2 + Math.min(0.4, Math.abs(words.length - guess.length) / 20)); if (words.trim()) { soft = null; said = true; } guess = words; show(); },
         take(words) { said ||= Boolean(words); before += join(words); guess = ''; soft = null; show(); },
         undo() { area.value = was[0]; area.setSelectionRange(was[1], was[1]); put(was[0]); },
-        ending() { form.classList.add('ending'); },
-        end(text) { moves.end(); typed = moved = null; form.classList.remove('live', 'ending', 'join'); why.textContent = text || ''; if (form.isConnected) { set(); area.scrollTop = area.scrollHeight; } },
+        blue(on) { if (!folded) mic.classList.toggle('on', on); },
+        /** The line closes at once, while the last words are still coming in. */
+        ending() { if (area.value.trim()) setTimeout(fold, 220); else fold(); },
+        end(text) { over = true; moves.end(); typed = moved = null; form.classList.remove('live', 'closing', 'join'); mic.classList.remove('on'); names(mic, 'Dictate'); why.textContent = text || ''; if (form.isConnected) { set(); area.scrollTop = area.scrollHeight; } },
       };
     };
     form.carry = () => { if (hear && !hear.ends) hear.to(port()); };
-    mic.onclick = async () => { area.focus({ preventScroll: true }); await hear?.stop(); listen(port()); };
+    mic.onclick = async () => { if (hear && !hear.on) { hear.leave(); return; } area.focus({ preventScroll: true }); await hear?.stop(); listen(port()); };
     stop.onclick = () => { hear?.stop(); area.focus({ preventScroll: true }); };
   }
   acts.append(save);

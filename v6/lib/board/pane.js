@@ -1,5 +1,5 @@
-/** The cards whose thing stands in the pane, in the order of the lane. */
-const asking = () => all(S.iterations.find((one) => one.name === S.current) ?? shown()).filter((card) => card.look && (home || card.look === 'ask' || (card.look === 'app' && web(card.tries)))).sort((a, b) => (cards.get(a.id)?.el.offsetTop ?? 0) - (cards.get(b.id)?.el.offsetTop ?? 0));
+/** The cards whose thing stands in the pane, of whichever iteration: first those in the lanes, in their order. */
+const asking = () => [...S.iterations.flatMap((one) => one.cards), ...S.loose].filter((card) => card.look && (home || card.look === 'ask' || (card.look === 'app' && web(card.tries)))).map((card) => [cards.get(card.id)?.el.offsetTop ?? 1e9, card]).sort((a, b) => a[0] - b[0]).map(([, card]) => card);
 /** Its card, as long as it still wants something. */
 const current = () => asking().find((one) => one.id === paned?.id);
 /** What waits still, but for what is looked at. */
@@ -171,11 +171,11 @@ function pick(q, i) {
 function follow() {
   if (!paned) return;
   const list = asking(); const card = current();
-  if (card) fillPane(card); else if (list.length) pane(list[Math.min(paned.n, list.length - 1)]); else unpane();
+  if (card) fillPane(card); else if (list.length) pane(list[Math.max(0, Math.min(paned.n, list.length - 1))]); else unpane();
 }
 $('pane').onclick = (event) => {
   const its = event.target.closest('[data-do], [data-shot], [data-pick], [data-at]');
-  if (!its) return;
+  if (!its || !paned) return;
   const act = its.dataset.do;
   if (its.dataset.pick) { pick(Number(its.dataset.q), Number(its.dataset.pick)); return; }
   if (its.dataset.shot) full(Number(its.dataset.shot));
@@ -192,3 +192,27 @@ document.addEventListener('keydown', (event) => {
   const to = !from ? null : !event.shiftKey && document.activeElement === from ? first : event.shiftKey && document.activeElement === first ? from : null;
   if (to) { event.preventDefault(); to.focus(); }
 });
+// On a phone it is pulled down to close it, by its way or by its speed; upwards it gives only a little.
+{
+  const P = $('pane'); let drag = null;
+  P.addEventListener('pointerdown', (event) => {
+    if (!matchMedia('(max-width:560px)').matches || !paned || !event.isPrimary || !event.target.closest('.bar-top') || event.target.closest('button, a')) return;
+    drag = { from: event.clientY, at: event.clientY, time: event.timeStamp, speed: 0, by: 0, id: event.pointerId };
+    P.setPointerCapture(event.pointerId);
+  });
+  P.addEventListener('pointermove', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const by = event.clientY - drag.from;
+    Object.assign(drag, { speed: drag.speed * 0.5 + (event.clientY - drag.at) / Math.max(1, event.timeStamp - drag.time) * 0.5, at: event.clientY, time: event.timeStamp, by: by < 0 ? by / 6 : by });
+    P.classList.add('drag'); P.style.transform = `translateY(${drag.by}px)`;
+  });
+  const up = (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const { by, speed, time } = drag; drag = null;
+    P.classList.remove('drag'); P.style.transform = '';
+    const away = event.type === 'pointerup' && (by > P.offsetHeight * 0.3 || (event.timeStamp - time < 90 && speed > 0.5 && by > 16));
+    if (by) go(P, [{ transform: `translateY(${by}px)`, opacity: 1 }, away ? { transform: `translateY(${P.offsetHeight}px)`, opacity: 1 } : { transform: 'none' }], away ? 'unpane' : 'room');
+    if (away) unpane();
+  };
+  P.addEventListener('pointerup', up); P.addEventListener('pointercancel', up);
+}

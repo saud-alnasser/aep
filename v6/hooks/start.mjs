@@ -39,7 +39,7 @@ function rules(root) {
   if (format > FORMAT) said.push(`This project's .aep/ has format ${format}, and this AEP knows up to ${FORMAT}. Read there what you can, write nothing in it, and tell the person that an update of AEP would help.`);
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
-  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, \`features.md\`. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
+  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`: open only those you touch. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
   const text = loaded(root) ? '' : read(path.join(root, '.aep/rules.md'));
   if (text) said.push(`The rules of this project, from .aep/rules.md:\n\n${text}`);
   const all = said.join('\n\n');

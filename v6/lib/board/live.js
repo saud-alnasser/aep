@@ -52,9 +52,9 @@ function threads() {
   const T = $('thr');
   arrange(T, counts.map(([state, n]) => {
     let its = [...T.children].find((one) => one.dataset.state === state && lasts(one));
-    if (!its) { its = make('button', '', `m-${state}`); its.type = 'button'; its.dataset.state = state; its.append(sign(state), make('b', String(n)), ''); }
+    if (!its) { its = make('button', '', `m-${state}`); its.type = 'button'; its.dataset.state = state; its.append(sign(state), make('b', String(n)), make('em')); }
     its.setAttribute('aria-pressed', lit === state);
-    put(its.children[1], String(n), true); its.lastChild.data = state === 'needs' && n > 1 ? 'need you' : SIGN[state][0];
+    put(its.children[1], String(n), true); const word = state === 'needs' && n > 1 ? 'need you' : SIGN[state][0]; its.lastChild.textContent = word; its.setAttribute('aria-label', `${n} ${word}`);
     return its;
   }));
 }
@@ -73,8 +73,10 @@ function light(state) {
 }
 document.addEventListener('click', (event) => { const one = event.target.closest('#thr button'); if (one) light(lit === one.dataset.state ? '' : one.dataset.state); else if (lit && !event.target.closest('.card, #pane, #full')) light(''); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && lit) light(''); });
-const idea = make('span', '', 'own'); idea.append(draw(OWN), 'its own idea');
-$('key').append(...Object.entries(KIND).slice(0, 4).map(([kind, word]) => { const its = make('span'); its.append(bot({ kind }), word); return its; }), idea);
+/** A word whose part in `u` a phone leaves out. */
+const brief = (before, word, after) => { const its = make('i'); its.append(...(before ? [make('u', before)] : []), word, ...(after ? [make('u', after)] : [])); return its; };
+const idea = make('span', '', 'own'); idea.append(draw(OWN), brief('its ', 'own idea'));
+$('key').append(...Object.entries(KIND).slice(0, 4).map(([kind, word]) => { const its = make('span'); its.append(bot({ kind }), brief('', word.replace(/ing$/, ''), 'ing')); return its; }), idea);
 
 /** Nothing stands here yet: a new project, or nothing planned after what is there. */
 function empty() {
@@ -114,7 +116,7 @@ function move(version, some) {
     paint(one, old && old.state !== card.state);
   }
   const here = list.map((card) => cards.get(card.id)?.card ?? card);
-  for (const [id, one] of cards) if (!list.some((card) => card.id === id)) { gone(one.el, { transform: 'scale(.94)' }); cards.delete(id); }
+  for (const [id, one] of cards) if (!list.some((card) => card.id === id)) { seeing.unobserve(one.el); gone(one.el, { transform: 'scale(.94)' }); cards.delete(id); }
   for (const card of here) if (!cards.has(card.id)) { const one = cardOf(card); one.card = card; paint(one); }
   lay(here);
   glide(was, moved);
@@ -220,6 +222,12 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { 
 // What moved while they were away keeps its dot until they leave again.
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const one of cards.values()) { one.moved = false; one.el.classList.remove('moved'); } else if (waiting) take(waiting); });
 setInterval(() => { if (!document.hidden) for (const one of cards.values()) paint(one, one.el.classList.contains('new')); }, 30000);
+
+// A phone's keyboard lies over the page.
+if (window.visualViewport) {
+  const room = () => { const high = innerHeight - visualViewport.height - visualViewport.offsetTop; document.documentElement.style.setProperty('--kb', high > 80 && visualViewport.scale < 1.05 ? `${Math.round(high)}px` : '0px'); };
+  visualViewport.addEventListener('resize', room); visualViewport.addEventListener('scroll', room);
+}
 
 function connect() {
   const line = new EventSource('/live');

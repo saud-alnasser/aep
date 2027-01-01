@@ -35,9 +35,7 @@ const PAGE = `# Bakery shop: iteration 2, for the street
 
 - a second branch
 `;
-const LIST = `# What Bakery shop does
-
-## selling
+const LIST = `## selling
 
 - See all breads. i1. Shown: \`test/mail.mjs\`
 - Order for a day. i1. Shown: \`test/gone.mjs\`
@@ -46,6 +44,17 @@ const LIST = `# What Bakery shop does
 
 - i1, accepted 2027-01-01, out as 2.0.0: breads and orders
 `;
+/** That list as the pages it stands in: one for each feature, and one for the iterations. */
+function pages(list) {
+  const all = {}; let area = '';
+  for (const row of list.split('\n')) {
+    if (row.startsWith('## ')) { area = row.slice(3); continue; }
+    if (area === 'iterations' || !row.startsWith('- ')) continue;
+    const [, title, said, iteration, proof] = /^- (?:\*\*(.+?)\*\*: )?(.+?)\. ([iv][\d.]+)(?:\. Shown: (.+))?$/.exec(row);
+    all[`.aep/features/${(title ?? said).toLowerCase().replace(/\W+/g, '-')}.md`] = `---\narea: ${area}\niteration: ${iteration}\n${proof ? `proof: ${proof}\n` : ''}---\n# ${title ?? said}\n${title ? `\n${said}\n` : ''}`;
+  }
+  return { ...all, '.aep/iterations.md': `# Iterations\n\n${list.split('## iterations\n')[1].trim()}\n` };
+}
 const job = (title, serves, more = '', next = 'the list by hour') => `# ${title}\n\n## goal\n\n- serves: ${serves}\n${more}\n## next\n\n- ${next}\n`;
 const ORDERS = 'Orders by pickup hour';
 const MAIL = "Mail when it's ready";
@@ -53,7 +62,7 @@ const TREE = '.aep/worktrees/12-orders';
 
 /** An invented bakery. `card` looks anew, as a page that has just been opened does. */
 async function shop(files = {}) {
-  const at = toy({ files: { '.aep/finish.md': PAGE, '.aep/features.md': LIST, 'test/mail.mjs': '', '.aep/project.md': '- check: node check.mjs\n', 'check.mjs': '', ...files } });
+  const at = toy({ files: { '.aep/finish.md': PAGE, ...pages(LIST), 'test/mail.mjs': '', '.aep/project.md': '- check: node check.mjs\n', 'check.mjs': '', ...files } });
   all.push(at);
   Object.assign(process.env, { AEP_TEST_ROOT: at.top, AEP_HOME: at.env.AEP_HOME, CLAUDE_CONFIG_DIR: at.env.CLAUDE_CONFIG_DIR, GIT_CONFIG_GLOBAL: at.env.GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM: '1' });
   const { board } = await import('../lib/board.mjs');
@@ -156,7 +165,7 @@ test('repair, a wish, a hand\'s edit and an accepted iteration show as the files
   at.change('.aep/finish.md', '- [ ] Cancel an order\n', '');
   assert.equal(at.card('Cancel an order'), undefined);
   // The iteration is accepted: its lines move over as they are.
-  at.put({ '.aep/finish.md': '# Bakery shop: iteration 3, for the town\n\n## must\n\n- [ ] A weekly order\n', '.aep/features.md': `${LIST.replace('- Order for a day', '- Pay by card. i2. Shown: `test/mail.mjs`\n- Order for a day')}- i2, accepted 2027-02-01, not out yet: paying\n` });
+  at.put({ '.aep/finish.md': '# Bakery shop: iteration 3, for the town\n\n## must\n\n- [ ] A weekly order\n', ...pages(`${LIST.replace('- Order for a day', '- Pay by card. i2. Shown: `test/mail.mjs`\n- Order for a day')}- i2, accepted 2027-02-01, not out yet: paying\n`) });
   const its = at.see();
   assert.deepEqual([its.current, its.draft, its.iterations.map((one) => [one.label, one.done, one.all])], ['i3', true, [['Iteration 1', 1, 2], ['Iteration 2', 1, 1], ['Iteration 3', 0, 1]]]);
 });
@@ -275,7 +284,7 @@ test('what an agent does at this moment comes from the last tool it used, and on
 });
 
 test('an iteration carries its version: what it becomes, what it went out as, and what came between two', async () => {
-  const at = await shop({ '.aep/features.md': LIST.replace('- Order for a day. i1', '- Order for a day. v2.0.1').replace('## iterations\n', '- Pick a shop. i2. Shown: `test/mail.mjs`\n\n## iterations\n').replace(/$/, '- i2, accepted 2027-01-02, out as 2.0.4: shops\n'), '.aep/finish.md': PAGE.replace('iteration 2', 'iteration 3') });
+  const at = await shop({ ...pages(LIST.replace('- Order for a day. i1', '- Order for a day. v2.0.1').replace('## iterations\n', '- Pick a shop. i2. Shown: `test/mail.mjs`\n\n## iterations\n').replace(/$/, '- i2, accepted 2027-01-02, out as 2.0.4: shops\n')), '.aep/finish.md': PAGE.replace('iteration 2', 'iteration 3') });
   assert.deepEqual(at.see().iterations.map((one) => [one.label, one.tag, one.out]), [['Iteration 1', '2.0.0', true], ['Version 2.0.1', '2.0.1', true], ['Iteration 2', '2.0.4', true], ['Iteration 3', '2.1.0', undefined], ['Iteration 4', undefined, undefined], ['Later', undefined, undefined]]);
   at.change('.aep/finish.md', '- becomes: 2.1.0\n', '');
   assert.equal(at.see().iterations[3].tag, undefined);
@@ -359,7 +368,7 @@ test('no number where somebody may have been missed, and nothing where nothing i
 test('a card says what it is about in the words of its line, and nothing where there are none', async () => {
   const at = await shop({
     '.aep/finish.md': PAGE.replace(`[ ] ${ORDERS}`, '[ ] **Orders by hour**: The baker sees `today` first, and prints it').replace('- a weekly order', '- **The same again**: One press repeats it (Ana, 2027-01-04)\n- a weekly order'),
-    '.aep/features.md': LIST.replace('- See all breads. i1', '- **See all breads**: Each with its price. i1'),
+    ...pages(LIST.replace('- See all breads. i1', '- **See all breads**: Each with its price. i1')),
     [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', 'Orders by hour'),
     '.aep/worktrees/16-odd/.aep/jobs/16-odd.md': '# A chore\n\n## goal\n\nThe photos are smaller,\nso the shop opens faster.\n\n- one more\n\n## next\n\n- shrink\n',
     '.aep/worktrees/17-bare/.aep/jobs/17-bare.md': '# Another\n\n## goal\n\n<what the person gets>\n\n## next\n\n- go\n',
@@ -375,7 +384,7 @@ test('a card says what it is about in the words of its line, and nothing where t
 test('the play button opens the iteration that is looked at, that very state or nothing', async () => {
   const at = await shop({ 'shop.html': '', 'old/shop.html': '', '.aep/project.md': '- try: shop.html\n' });
   const of = (name) => { const its = at.see().iterations.find((one) => one.name === name); return its.tries ? its.tries.url ?? path.relative(at.root, its.tries.file).replace(/\\/g, '/') : its.how ? { how: its.how } : its.cant; };
-  const opens = (text) => at.put({ '.aep/features.md': LIST.replace('breads and orders', `breads and orders${text}`) });
+  const opens = (text) => at.put({ ...pages(LIST.replace('breads and orders', `breads and orders${text}`)) });
   // The one being worked on opens its newest state in main at any time, also with nothing of it done yet, and not a line that isn't in main.
   assert.equal(of('i2'), 'shop.html');
   at.change('.aep/finish.md', '[x] Mail', '[ ] Mail');
@@ -443,7 +452,7 @@ test('a file in the middle of being written changes nothing', async () => {
 
 test('without a finish line: no note, and the open jobs', async () => {
   const at = await shop();
-  for (const one of ['finish', 'features']) fs.rmSync(path.join(at.root, `.aep/${one}.md`));
+  for (const one of ['finish.md', 'iterations.md', 'features']) fs.rmSync(path.join(at.root, '.aep', one), { recursive: true });
   at.note('SessionStart', { source: 'startup' });
   assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'state')));
   at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
@@ -777,4 +786,41 @@ test('with twenty folders and two that tick differently each card says what hold
   assert.deepEqual([ORDERS, PAY].map((one) => at.cards(its)[one].state), ['work', 'work']);
   assert.equal(its.loose.length, 18);
   assert.equal(its.iterations.find((one) => one.name === 'i2').done, 1);
+});
+
+test('what the product does is read from its pages, also out of main while the folder stands on another branch', async () => {
+  const at = await shop();
+  const was = () => at.see().iterations.filter((one) => one.kind === 'was').map((one) => [one.name, one.cards.map((card) => card.title)]);
+  assert.deepEqual(was(), [['i1', ['Order for a day', 'See all breads']]]);
+  const PAY = '---\narea: selling\niteration: i1\nproof: `test/mail.mjs`\n---\n# Pay at the till\n\nBy card,\nor in cash.\n\nBroken: 2027-01-02, no receipt\n';
+  at.git('switch', '-qc', 'wild');
+  fs.rmSync(path.join(at.root, '.aep/features'), { recursive: true });
+  at.put({ '.aep/features/pay.md': PAY });
+  assert.deepEqual(was(), [['i1', ['Order for a day', 'See all breads']]]);
+  at.git('switch', '-qC', 'main');
+  assert.deepEqual(was(), [['i1', ['Pay at the till']]]);
+  const card = at.card('Pay at the till');
+  assert.deepEqual([card.state, card.about, card.say], ['fix', 'By card, or in cash.', 'Repair: 2027-01-02, no receipt']);
+  // A page that is being written is the one it was.
+  const its = at.board(at.root); its.look(true);
+  at.put({ '.aep/features/pay.md': '' });
+  const torn = its.look(true);
+  assert.deepEqual([torn.torn.file, torn.iterations[0].cards[0].title], ['features/pay.md', 'Pay at the till']);
+});
+
+test('a finished job whose page is gone leaves its line done, and no older folder brings it back', async () => {
+  const at = await shop();
+  at.begin();
+  at.change(`${TREE}/.aep/finish.md`, `[ ] ${ORDERS}`, `[x] ${ORDERS}. Shown: \`test/mail.mjs\``);
+  at.chat.ran(`cd ${TREE} && git add -A && git commit -qm wip`);
+  // One folder began from it while it was open, one when it was finished.
+  at.git('worktree', 'add', '-q', '-b', '13-pay', '.aep/worktrees/13-pay', '12-orders');
+  at.chat.ran(`cd ${TREE} && mkdir -p .aep/jobs/done && mv .aep/jobs/12-orders.md .aep/jobs/done/ && git add -A && git commit -qm done`);
+  at.git('worktree', 'add', '-q', '-b', '14-door', '.aep/worktrees/14-door', '12-orders');
+  at.git('merge', '-q', '12-orders'); at.git('worktree', 'remove', '--force', TREE);
+  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).jobs], [[3, 'done'], 1]);
+  fs.rmSync(path.join(at.root, '.aep/jobs/done/12-orders.md')); at.git('commit', '-qam', 'cleared');
+  const its = at.see();
+  assert.deepEqual([where(at.cards(its)[ORDERS]), at.cards(its)[ORDERS].jobs, its.loose], [[3, 'done'], undefined, []]);
+  assert.deepEqual(where(at.card('Pay by card')), [0, 'next']);
 });
