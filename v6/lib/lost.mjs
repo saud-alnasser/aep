@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { deletes, expand, nameOf, posix } from './commands.mjs';
 import { ask, isMain, project } from './git.mjs';
+import { home, isOld, isWork, kept, movesIn, place, THEIRS, WORK } from './places.mjs';
 import { onlyReads } from './quick.mjs';
 import { key, made as doneIn } from './record.mjs';
 
@@ -70,19 +71,36 @@ const made = (did, its, full) => during(did, its.birthtimeMs, (one) => {
   return false;
 });
 
-const held = (files, how, way, more) => ({ kind: 'erase', what: `${how} ${list(files)}, and nothing else has ${files.length > 1 ? 'them' : 'it'}`, ask: `May I ${more ?? 'delete'} ${list(files)}${files.length > 3 ? ` (${mark([...files].sort().join())})` : ''} for good?`, way });
-const aside = (files) => {
-  const to = slashes(path.join(process.env.AEP_HOME ?? path.join(os.homedir(), '.aep'), 'held', new Date().toISOString().slice(0, 19).replace(/\D/g, '')));
+const held = (files, how, way, more) => ({ kind: 'erase', files, what: `${how} ${list(files)}, and nothing else has ${files.length > 1 ? 'them' : 'it'}`, ask: `May I ${more ?? 'delete'} ${list(files)}${files.length > 3 ? ` (${mark([...files].sort().join())})` : ''} for good?`, way });
+const aside = (files, whose = THEIRS) => {
+  const to = slashes(path.join(home(), 'held', `${whose}${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}`));
   return `keep it instead: mkdir -p "${to}" && mv ${quoted(files)} "${to}/"`;
 };
+/** What an agent settles by itself: work that is saved nowhere, in a work folder. */
+const save = (files, how) => ({ kind: 'save', what: `${how} ${list(files)}, which is saved nowhere else`, ask: '', way: `Still needed: commit it on its branch first. Otherwise ${files.length > 12 ? 'set those files aside in ~/.aep/held/ first' : aside(files, WORK).replace('keep it instead', 'set it aside first')}` });
+/** What of these an agent may clear by itself, what it has to save or put back first, and the rest. */
+function sorted(files, how) {
+  const all = files.map((file) => ({ file, in: place(file) }));
+  const its = all.filter((one) => one.in).flatMap(({ file }) => kept(file)).filter((one) => fs.existsSync(one) && !(stat(one)?.isDirectory() && bare(one)));
+  const [old, theirs] = [its.filter(isOld), its.filter((one) => !isOld(one))];
+  const out = [];
+  if (theirs.length) out.push({ kind: 'save', what: `${how} ${list(theirs)}, an original from elsewhere and maybe the only one`, ask: '', way: 'Move it back to where it was. Nobody needs it there either: the delete there asks the person' });
+  if (old.length) out.push({ kind: 'save', what: `${how} ${list(old)}, set aside by an older AEP, and whose it is stands nowhere`, ask: '', way: `Look inside. Something of the person's from elsewhere: move it back, or to ~/.aep/held/${THEIRS}<date>/. The rest: give the folder a name that says what it is, and it may go` });
+  return { rest: all.filter((one) => !one.in).map((one) => one.file), work: all.filter((one) => one.in === 'worktrees').map((one) => one.file), out };
+}
 
 /** What is lost of the files a command removes or writes over: one question for all of them, and one more for each whole project. */
-function goes(files, did, how) {
+function goes(named, did, how) {
+  const { rest, work, out } = sorted(named, how);
+  const needed = goesFrom(work, did, how).flatMap((one) => one.files);
+  return [...out, ...(needed.length ? [save(needed, how)] : []), ...goesFrom(rest, did, how)];
+}
+function goesFrom(files, did, how) {
   const out = [];
   const all = [];
   const alien = (file) => !ours(did(), path.parse(file).root, { state: '', file: slashes(path.relative(path.parse(file).root, file)) });
   for (const file of files.filter((one) => fs.existsSync(one))) {
-    if (/(^|[\\/])\.git([\\/]|$)/.test(file) && !/\.lock$/.test(file)) { out.push({ kind: 'history', what: `this would remove ${slashes(file)}, Git's own store with the history`, ask: `May I delete ${slashes(file)} for good?` }); continue; }
+    if (/(^|[\\/])\.git([\\/]|$)/.test(file) && !/\.lock$/.test(file)) { out.push({ kind: 'history', what: `this would remove ${slashes(file)}, Git's own store with the history`, ask: `May I delete ${slashes(file)} for good?`, files: [file] }); continue; }
     const at = project(path.dirname(file));
     const folder = stat(file)?.isDirectory();
     if (folder && bare(file)) continue;
@@ -161,12 +179,17 @@ export function removed({ sub, args, cwd } = {}) {
 function byGit({ sub, args, cwd }, did, stashed, fetched, gone) {
   const has = option(args);
   const plain = given(args);
-  if (/^filter-(branch|repo)$/.test(sub) || (sub === 'reflog' && (args[0] === 'delete' || args.some((one) => /^--expire(-unreachable)?=(now|all|0)/.test(one)))) || (sub === 'gc' && args.some((one) => /^--prune=(now|all|0)/.test(one)))) return { kind: 'history', what: `\`git ${sub}\` rewrites the history or throws away what could bring it back`, ask: `May I rewrite the history of ${path.basename(cwd)}?` };
   const at = project(cwd);
+  // A whole repository among an agent's own tries: its branches, stashes and history are tries too.
+  if (/^(filter-branch|filter-repo|reflog|gc|stash|branch)$/.test(sub) && at && /^(scratch|held)$/.test(place(at.store)) && !kept(at.root).length) return null;
+  if (/^filter-(branch|repo)$/.test(sub) || (sub === 'reflog' && (args[0] === 'delete' || args.some((one) => /^--expire(-unreachable)?=(now|all|0)/.test(one)))) || (sub === 'gc' && args.some((one) => /^--prune=(now|all|0)/.test(one)))) return { kind: 'history', what: `\`git ${sub}\` rewrites the history or throws away what could bring it back`, ask: `May I rewrite the history of ${path.basename(cwd)}?` };
   if (!at) return null;
   const tracked = (specs, states) => {
     const lost = stands(cwd, specs.some((one) => UNREAD.test(one)) ? [':/'] : specs).filter((one) => states.test(one.state) && !ours(did(), at.root, one)).map((one) => path.join(at.root, one.file));
-    return lost.length ? held(lost, `\`git ${sub}\` would throw away unsaved changes in`, `set them aside first: git -C "${slashes(at.root)}" stash push -m "kept" -- ${quoted(lost.map((one) => path.relative(at.root, one)))}`, 'throw away the unsaved changes in') : null;
+    const how = `\`git ${sub}\` would throw away unsaved changes in`;
+    const { rest, work, out } = sorted(lost, how);
+    const way = (files) => `set them aside first: git -C "${slashes(at.root)}" stash push -m "kept" -- ${quoted(files.map((one) => path.relative(at.root, one)))}`;
+    return [...out, ...(work.length ? [{ ...save(work, how), way: `Commit them on their branch first, or ${way(work)}` }] : []), ...(rest.length ? [held(rest, how, way(rest), 'throw away the unsaved changes in')] : [])];
   };
   const specs = (args.includes('--') ? args.slice(args.indexOf('--') + 1) : plain).map((one) => posix(one).replace(/\\/g, '/'));
   const named = () => specs.map((one) => path.resolve(cwd, one));
@@ -244,8 +267,18 @@ export function lost(one, call, { record, powershell, skip, stashed, fetched, go
   const letter = /^(?:subst|net use) (?!.*\/d(?:elete)? )(?:.* )?(?:([a-z]:)|\*)(?= )/i.exec(`${[nameOf(one.words[0]), ...one.words.slice(1)].join(' ')} `) ?? (/^(new-psdrive|ndr) .* -pe/i.test(line) ? [] : null);
   if (letter) return { kind: 'drive', what: 'this gives a folder a drive letter, which stays behind and piles up', ask: `May I map the drive letter ${letter[1] ?? 'that it names'}?`, way: 'use the folder by its own path. Paths too long for Git: git -c core.longpaths=true' };
   if (/^(psql|mysql|mariadb|sqlite3|sqlcmd|mongosh|redis-cli|docker|npx|prisma|supabase|dropdb)$/.test(nameOf(one.words[0])) && (DATA.test(line) || /^dropdb |\bflush(all|db)\b|\bdropDatabase\(|migrate reset\b|\bdb push\b.*--(force-reset|accept-data-loss)|\bdb reset\b|\bvolume (rm|prune)\b|\bcompose\b.* down\b.* (-v|--volumes)\b|\bprune\b.*--volumes/i.test(line))) return { kind: 'erase', what: 'this would delete saved data', ask: 'May I delete saved data?', way: 'save a copy first and name it to them' };
+  const into = movesIn(one, powershell);
+  if (into?.unread) return { kind: 'save', what: 'this moves something into a place that agents clear, and what it is can\'t be read here', ask: '', way: `Write out what it moves, or move it to ~/.aep/held/${THEIRS}<date>/` };
+  // What would be asked about where it lies doesn't come in under a name that lets it go.
+  const from = into ? [...into.from.filter((file) => place(file)).flatMap(kept).filter((file) => !isOld(file)), ...goesFrom(into.from.filter((file) => !place(file)), did, '').flatMap((its) => its.files)] : [];
+  if (from.length) return { kind: 'save', what: `this would move ${list(from)} into a place that agents clear, and nothing else has ${from.length > 1 ? 'them' : 'it'}`, ask: '', way: `Copy it in and leave the original where it is. It has to move: ${aside(from).replace('keep it instead: ', '')}` };
+  // Unsaved work leaves its work folder only under a name that says so.
+  const work = into && place(into.into) !== 'worktrees' && !isWork(into.into) ? goesFrom(into.from.filter((file) => place(file) === 'worktrees'), did, '').flatMap((its) => its.files) : [];
+  if (work.length) return save(work, 'this would move');
   const names = deletes(one, { powershell }) ?? [];
   const blind = names.filter((file) => UNREAD.test(file) || (one.fed && file.includes('{}')) || (one.astray && !path.isAbsolute(file))).join(', ');
+  // Among an agent's own things it is no question either, only a path to write out.
+  if (blind && names.every((file) => place(path.resolve(one.cwd, file.split(UNREAD)[0], 'x')))) return { kind: 'save', what: `this would delete ${blind}, and which place that is can't be read here`, ask: '', way: 'Write the path out in full' };
   if (blind) return { kind: 'erase', what: `this would delete ${blind}, and which place that is can't be read here`, ask: `May I delete ${blind}, wherever that is?`, way: 'write the path out in full, and it is looked at like any other' };
   const [none] = powershell && deletes(one, { powershell }) ? [!names.length || names.some((file) => file.startsWith('@'))] : [];
   const empties = /^(:|true|truncate|clear-content|clc)$/i.test(nameOf(one.words[0])) && one.words.find((word, i) => i && UNREAD.test(word));

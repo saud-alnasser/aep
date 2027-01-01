@@ -15,6 +15,7 @@ desktop or in another project.
 | a work folder | `.aep/worktrees/<job>/` |
 | someone else's project: the job's page and your notes on it | `~/.aep/outside/<owner-name>/jobs/<name>.md` |
 | what you took away and may be wanted back | `~/.aep/held/<date>-<what>/` |
+| the same, where it isn't work of AEP or the project | `~/.aep/held/theirs-<date>-<what>/` |
 
 No folder gets a drive letter of its own.
 
@@ -51,7 +52,11 @@ Git ignores `scratch/` and `worktrees/`; all else in `.aep/` is committed.
 
 - Look at the free space before a large build or install. **Under 100 GB:** say so, and list
   the leftovers. **Under 50 GB:** clear first, then make the work folder, and no large build before.
-- What is in `~/.aep/held/` older than a month: name it with its size, and ask.
+- **`scratch`, `worktrees` and `~/.aep/held/` are yours to clear, and nobody is asked.** Work of AEP or the
+  project that is no longer needed goes. Saved nowhere yet, it is still needed: save it first, or set it aside as
+  `held/work-…`. Look what such a folder holds before you clear it. Another chat's job that still runs keeps its things.
+- Something of the person's from elsewhere comes in as a copy, and only the copy is deleted. An original
+  that has to move goes to `held/theirs-…` and from there back, never away.
 
 ## After a merge
 

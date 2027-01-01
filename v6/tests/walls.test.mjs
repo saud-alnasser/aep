@@ -105,7 +105,7 @@ test('something empty needs no question, and one in an ignored folder is asked a
   fs.mkdirSync(path.join(at.root, '.aep/worktrees/old/deep'), { recursive: true });
   at.put({ '.aep/worktrees/used/list.csv': 'theirs\n', 'private/a/one.csv': 'theirs\n', 'private/b/two.csv': 'theirs\n' });
   passes(at, 'rmdir .aep/worktrees/old/deep', 'rm -rf .aep/worktrees/old');
-  assert.match(question(at.wall('rm -rf .aep/worktrees/used')), /^May I delete \S*shop\/\.aep\/worktrees\/used for good/);
+  assert.match(at.wall('rm -rf .aep/worktrees/used'), /\.aep\/worktrees\/used, which is saved nowhere else[\s\S]*Ask nobody/); // the agent's own place: it saves, and asks nobody
   assert.match(question(at.wall('rm private/a/one.csv')), /^May I delete \S*private\/a\/one\.csv for good/);
 });
 

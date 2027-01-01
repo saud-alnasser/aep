@@ -60,6 +60,9 @@ export function look(input) {
   const stays = (at) => on5.includes(same(project(at)?.store ?? ''));
   if (on5.length && stays(input.cwd)) all = all.filter((one) => !stays(one.cwd ?? input.cwd));
   if (!all.length) return null;
+  // What an agent puts right by itself is no question: first that, then the line is looked at anew.
+  const first = all.filter((one) => one.kind === 'save');
+  if (first.length) return `AEP held this: ${[...new Set(first.map((one) => one.what))].join('; and ')}. ${[...new Set(first.map((one) => one.way))].join('. ')}. Ask nobody for that: do it, then run what is still to do.`;
   const wanted = question(all, input);
   const again = (act) => act.id !== id && (now.command === undefined ? act.name === tool && JSON.stringify(act.input) === JSON.stringify(now) : act.input.command?.trim() === now.command.trim());
   if (saidYes(record, wanted, again)) return null;

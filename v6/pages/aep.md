@@ -37,14 +37,15 @@ it is made, what is done, what is next; for a large job also what they asked for
 true as you go: after a shortened chat you get it back. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. The
-simplest code that does what was asked, and nothing beside it; a small clean-up close by is welcome in their own
-project, as a commit of its own.
+**All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
+`worktrees` and `~/.aep/held` you clear without asking. The
+simplest code that does what was asked, and nothing more; a small clean-up close by is welcome in their own
+project, in its own commit.
 
-**New or large work begins with their answers.** Look up first what can be looked up.
+**New or large work begins with their answers.** Look up first what you can.
 Then ask only for gaps that would change the result, all at once, each in plain words with what you
 would do; "you decide" is an answer. Say back in the chat, not only on the page, goal, limits and proof, and in a line
-the way there and what they will see when; then start. Large work also gets an estimate.
+the way there and what they will see when; then start. Large work gets an estimate.
 
 **Proof** is what you ran and what came out. A person can see it: try it in the running
 app. Before the last commit, lay the finished files beside each rule of what you touched:
