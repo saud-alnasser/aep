@@ -132,13 +132,24 @@ test('a feature that would be lost without a word is named with the check, and s
 
 test('a proof stands or falls by the files it names, also inside a command, and by nothing else', async () => {
   const { lacks } = await import('../lib/finish.mjs');
-  const at = make({ files: { 'test/pay.mjs': '', 'web/src/cart.test.ts': '' } });
+  const at = make({ files: { 'test/pay.mjs': "test('both tills', x);", 'web/src/cart.test.ts': '' } });
   const of = (proof) => lacks(`Pay. i1. Shown: ${proof}`, at.root);
   for (const one of ['`v1.2.1`', 'opened `shop.example.com`', '`shop.example.com/day.html`', '`node test/pay.mjs "a file.mjs"`', '`test/pay.mjs "both tills"`, and tried']) assert.equal(of(one), null, one);
   for (const one of ['`cd web && npx vitest src/cart.test.ts`', '`npm --prefix web test -- src/cart.test.ts`', '`pnpm --filter shop-web test src/cart.test.ts`']) assert.equal(of(one), null, one);
   assert.equal(of('`cd web && npx vitest src/gone.test.ts`'), 'src/gone.test.ts is gone');
   assert.equal(of('`node test/gone.mjs`'), 'test/gone.mjs is gone');
   assert.equal(of('`gone.test.ts`'), 'gone.test.ts is gone');
+});
+
+test('a proof that says there is none, or names a test its file doesn\'t hold, shows nothing', async () => {
+  const at = make({ files: { 'test/pay.mjs': "test('both tills', x);\ntest('it\\'s paid', x);\nfor (const way of ALL) test(`paid by ${way} twice`, x);\n", 'test_pay.py': 'class TestPay:\n  def test_tills(self): pass\n' } });
+  const { lacks } = await import('../lib/finish.mjs');
+  const of = (shown) => lacks(`[x] A guest pays. Shown: ${shown}`, at.root);
+  for (const none of ['none', 'None yet', '`none`', 'nothing, no test fits', 'not yet', 'n/a', '-', 'TBD']) assert.equal(of(none), 'nothing shows it', none);
+  for (const fine of ['none of the tills failed, tried on 2027-01-04', 'nothing was lost in ten tries', 'no-sale drill on 2027-01-04', '`test/pay.mjs "both tills"`', '`test/pay.mjs "it\'s paid"`', '`test/pay.mjs "paid by card twice"`', '`node --test test/pay.mjs`', '`test_pay.py::TestPay::test_tills`', '`test/pay.mjs:12`']) assert.equal(of(fine), null, fine);
+  assert.equal(of('`test/pay.mjs "three tills"`'), 'the test "three tills" in test/pay.mjs is gone');
+  assert.match(of('`test/pay.mjs "both tills"`, `test/pay.mjs "a refund"`'), /"a refund"/);
+  assert.match(of('`test_pay.py::test_card`'), /"test_card"/);
 });
 
 test('a list from before is named, and doesn\'t go without a word', () => {

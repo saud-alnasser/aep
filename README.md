@@ -41,7 +41,7 @@ first" goes to the top, and "how far are we?" is counted, never guessed. What wa
 want it: say "remove it".
 
 **You aren't asked about a merge that can hurt nobody.** In your own project that nobody uses yet, everything that passed its check goes in. The more people
-depend on it, the more waits for you: live and used, all of it, unless you allow low risk. Somebody else's project always waits.
+depend on it, the more waits for you: live and used, all of it, but for low risk that waits in main for a release, or that you allow. Somebody else's project always waits.
 Every change that isn't small gets one look by an agent that didn't make it.
 
 ### The board

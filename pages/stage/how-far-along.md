@@ -52,10 +52,10 @@ First: whose project is it? Somebody else's asks, unless its own rules let a ris
 | | nobody uses it | others use it |
 | --- | --- | --- |
 | **not live yet** | low, medium, high | low, medium |
-| **live** | low | none; low where `auto-merge: low` stands |
+| **live** | low | none; low where main only collects, or `auto-merge: low` stands |
 
 - Live is production. Alpha and beta are not.
-- **A merge that only collects in main reaches nobody:** the table decides it, and the release asks. Where each merge is the release, it asks once people use what is live, and always where what goes out can't be taken back, such as a version of a package.
+- **A merge that only collects in main reaches nobody yet:** the release does, and it asks. Where each merge is the release, the table decides the merge, and it always asks where what goes out can't be taken back, such as a version of a package.
 - Before the table: what can't be undone, money, keys and access wait everywhere. High is something else: broad, yet it can be taken back.
 - A check that failed stops a merge in every field.
 - Something this doesn't name: would it reach people who use it, and could they meet a problem? That decides, not caution.

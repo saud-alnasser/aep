@@ -4,7 +4,6 @@
 // broken leaves it to the person, since an agent can't repair a wall that holds all it does.
 import fs from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { MAY, onlyReads } from '../../lib/quick.mjs';
 
 const say = (permissionDecision, permissionDecisionReason) => { fs.writeSync(1, JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } })); process.exit(0); };
 const short = (error) => String(error?.message ?? error).split('\n')[0];
@@ -18,6 +17,7 @@ if (!isMainThread) {
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
     const line = input.tool_input?.command;
+    const { MAY, onlyReads } = await import('../../lib/quick.mjs');
     if (line === undefined || (!onlyReads(line) && MAY.test(line))) {
       const its = new Worker(new URL(import.meta.url), { workerData: input });
       // Before Claude Code gives up on this hook, and would let the command go.

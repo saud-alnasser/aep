@@ -5,7 +5,7 @@
 - serves: none
 - release: 6.3.3
 - A yes that the person gives once, under the guard's question in the project's chat, is enough.
-- What AEP, a chat or a test made for itself, and can name as its own, needs none.
+- What AEP, a chat or a test made for itself, and can name as its own, needs none. A database counts only by a name that begins with `aep-`: that a chat once named it proves nothing.
 - The question is one plain sentence. Its details stand below it.
 
 ## limits
@@ -28,4 +28,4 @@
 
 ## done
 
-- The yes, the question, redirections, the chat's own databases, agents' notes, paths that can't be read.
+- The yes, the question, redirections, databases named `aep-…`, agents' notes, paths that can't be read.

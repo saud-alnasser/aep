@@ -29,6 +29,18 @@ test('one step makes the folder, the branch and the page, and the same title aga
   assert.match(at.page(`${name}-2`), /^# The total/);
 });
 
+test('two jobs whose words begin the same stay two, and an older finished page is never written over', async () => {
+  const at = toy({ files: { '.aep/project.md': '- stage: beta\n' } }); all.push(at);
+  const long = 'The list of orders says when each of them was last'; const run = (title) => at.run('lib/job.mjs', {}, [title], at.root).out;
+  const where = (out) => /Work in (.+)/.exec(out)[1];
+  assert.notEqual(where(run(`${long} sent`)), where(run(`${long} paid`)));
+  assert.equal(where(run(`${long} paid`)), where(run(`${long} paid`)));
+  const { done } = await import('../lib/job.mjs');
+  at.put({ '.aep/jobs/a.md': '# New\n', '.aep/jobs/done/a.md': '# Old\n' });
+  assert.match(done(path.join(at.root, '.aep/jobs/a.md')), /done\/a-2\.md$/);
+  assert.equal(fs.readFileSync(path.join(at.root, '.aep/jobs/done/a.md'), 'utf8'), '# Old\n');
+});
+
 test('work goes into what is in work: the agreed iteration, a repair release, or else the next iteration', () => {
   const draft = shop({ '.aep/finish.md': FINISH('not yet') });
   draft.job('a'); assert.match(draft.page('a'), /- release: i3\n/);

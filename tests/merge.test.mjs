@@ -38,8 +38,19 @@ test('whose project it is comes first: another one always asks, unless its own m
 
 test('a merge that only collects goes in, one that is the release asks', () => {
   const live = '- stage: production\n- users: two shops\n- auto-merge: low\n';
-  const each = shop(live, workflow(MAIN, DEPLOY));
-  assert.match(each.says('low'), /asks, because each merge here is a release \(\.github\/workflows\/out\.yml\)/);
+  const silent = live.replace('- auto-merge: low\n', '');
+  // Live and used: where each merge goes out, all asks but for what they allowed; where main only collects, low goes in.
+  assert.equal(answers(shop(silent, workflow(MAIN, DEPLOY))), 'asks, asks, asks');
+  assert.equal(answers(shop(live, workflow(MAIN, DEPLOY))), 'goes in, asks, asks');
+  assert.equal(answers(shop(silent, workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY))), 'goes in, asks, asks');
+  // A deploy that follows the checks on main, and one beside a job that waits for a tag.
+  assert.equal(answers(shop(silent, workflow('on:\n  workflow_run:\n    workflows: [check]\n    types: [completed]', DEPLOY))), 'asks, asks, asks');
+  const two = (first, second) => ({ '.github/workflows/out.yml': `on:\n  push:\n    branches: [main]\n    tags: ["v*"]\njobs:\n  deploy:\n${first}    steps:\n      - run: ./deploy.sh production\n  npm:\n${second}    steps:\n      - run: npm publish\n` });
+  const TAG = "    if: startsWith(github.ref, 'refs/tags/')\n";
+  assert.equal(answers(shop(silent, two('', TAG))), 'asks, asks, asks');
+  assert.equal(answers(shop(silent, two(TAG, TAG))), 'goes in, asks, asks');
+  assert.equal(answers(shop(silent, two("    if: \"!startsWith(github.ref, 'refs/tags/')\"\n", TAG))), 'asks, asks, asks', 'a condition that says the opposite');
+  assert.match(shop('- stage: production\n- users: none\n', workflow('on:\n  workflow_run:\n    workflows: [check]', 'run: npm publish')).says('low'), /asks.*can't be taken back/);
   for (const [name, on, step] of [['a release pull request', MAIN, 'uses: changesets/action@v1'], ['a tag', 'on:\n  push:\n    tags: ["v*"]', DEPLOY], ['a button', 'on: workflow_dispatch', DEPLOY]]) {
     const at = shop(live, workflow(on, step));
     assert.equal(answers(at), 'goes in, asks, asks', name);
@@ -50,7 +61,7 @@ test('a merge that only collects goes in, one that is the release asks', () => {
   const young = '- stage: pre-alpha\n- users: none\n';
   assert.equal(answers(shop(young, workflow('on: push', DEPLOY))), 'goes in, goes in, goes in', 'it reaches nobody');
   assert.match(shop(young, workflow(MAIN, 'run: npm publish')).says('low'), /asks.*can't be taken back/, 'a version that is out stays out');
-  assert.equal(answers(shop(`${live}- release: every merge\n`)), 'asks, asks, asks');
+  assert.equal(answers(shop(`${silent}- release: every merge\n`)), 'asks, asks, asks');
   assert.match(shop('- stage: beta\n- users: none\n- release: own step: the merge that raises the version\n').says(), /whatever its risk[\s\S]*the release step \(the merge that raises the version\) is what reaches people, and that one waits/);
 });
 

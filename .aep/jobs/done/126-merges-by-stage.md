@@ -24,6 +24,7 @@
 
 - 2027-01-02: which merge reaches people is read from the project's own set-up on GitHub: every merge to main, or a release step of its own.
 - 2027-01-02, the person: the table, and that whose project it is comes first. It is built into AEP, and a project writes only where it differs.
+- Live and used, and main only collects: low goes in, as the person said of it, medium and high ask. `auto-merge: low` lets low in also where each merge is the release.
 - High risk and what can't be undone are two things. The second waits everywhere.
 - `auto-merge` counts only where a project is live and used: many carry an old `low` that would have held back what now goes in.
 

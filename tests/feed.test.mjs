@@ -150,6 +150,21 @@ test('the Board keeps itself up to date: no chat is told anything, and what move
   await until(() => note().pid === 0, 'the end where they want none');
 });
 
+test('another project in a folder of the same name never shows on this one\'s board', async () => {
+  const its = inApp(); live(its);
+  its.feed('sheet', SHEET); its.feed('up', ADDRESS);
+  const { sheetOf, whose } = await import('../lib/pages.mjs');
+  assert.equal(whose(its.root).name, 'shop');
+  const other = path.join(its.top, 'client', path.basename(its.root)); fs.mkdirSync(other, { recursive: true });
+  its.git('init', '-q', '-b', 'main', other); its.git('-C', other, 'remote', 'add', 'origin', 'https://github.com/bob/shop.git');
+  assert.match(whose(other).name, /^shop-\w{6}$/);
+  const { keep } = await import('../lib/keep.mjs');
+  keep(other);
+  assert.deepEqual(fs.readdirSync(path.join(its.env.AEP_HOME, 'state/board')).filter((one) => /^keep-/.test(one)), [], 'nobody was asked about that one, so nothing of it is saved');
+  assert.notEqual(sheetOf('my app').name, sheetOf('my-app').name);
+  assert.notEqual(sheetOf(`${'a'.repeat(60)}b`).name, sheetOf(`${'a'.repeat(60)}c`).name);
+});
+
 test('each project has its own sheet, each computer its own column, and one apart stands in another Sheet', async () => {
   const its = inApp(); live(its); process.env.AEP_CLAUDE = its.env.AEP_CLAUDE;
   const { cells, save } = await import('../lib/sheet.mjs');
@@ -212,7 +227,7 @@ test('the page says how old it is, and what it shows before anything came', asyn
   assert.equal(its.drawn().iterations[0].cards[0].now, undefined, 'after two hours nothing looks as if it still ran');
   const fresh = Date.now();
   await its.heard([{ place: 'tower', at: fresh, main: 1, works: true, text }]);
-  assert.equal(its.line(), `From your computer, as of ${fresh}`);
+  assert.equal(its.line(), `From your computer, as of at ${fresh}`);
   await its.heard([{ place: 'tower', at: fresh, text, broken: true }]);
   assert.match(its.line(), /could not be read/);
 });

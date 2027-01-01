@@ -16,8 +16,8 @@ Repairs, and two things asked for: fewer questions, and no work that nobody sees
 **Merges**
 
 - **AEP decides by itself which merge asks you.** Whose project comes first; then whether it is live, and whether others use it. Nobody uses it and it isn't live:
-  all goes in. Used, not live: high risk asks. Live, not used: medium as well. Both: all asks, unless `auto-merge: low` stands in `project.md`. That line counts only there now.
-- It reads from your checks on GitHub whether a merge only collects in main or is the release. Only the release asks then. Where the stage or the users stand nowhere, it
+  all goes in. Used, not live: high risk asks. Live, not used: medium as well. Both: all asks, but for low risk where main only collects or `auto-merge: low` stands in `project.md`. That line counts only there now.
+- It reads from your checks on GitHub whether a merge only collects in main or is the release. The release asks. Where the stage or the users stand nowhere, it
   goes by what it can see and what the README says, and asks once only where somebody may use it.
 - High risk now means that many would meet the mistake. What can't be taken back waits everywhere, whatever its risk.
 
@@ -32,13 +32,14 @@ Repairs, and two things asked for: fewer questions, and no work that nobody sees
   makes again is no longer searched.
 - **A question is one plain sentence** with a short mark, and the details stand below it. Your yes to it in a project's own chat is enough, once, also after you said yes to other things.
   One message may hold several such questions.
-- No question any more about a path that can't be read (the agent writes it out), an agent's own notes, and a database or container that the chat made or that is named `aep-…`.
+- No question any more about a path that can't be read (the agent writes it out), an agent's own notes, and a database or container on this computer that is named `aep-…`.
 - Where the output goes is no longer taken for a name: `git push 2>/dev/null` is a push to your own project. A file that Git's output would write over is now seen.
 - GitHub gives no answer: it is asked again, and then that is said. Before, it could be called a failed check.
 - Build output that was set aside under `held/theirs-…` can be cleared.
 
 **Else**
 
+- A proof that says "none", or names a test that its file no longer holds, counts as not known. Before, both counted as shown.
 - The folder `v6/` is gone. AEP 6.3.0 and older looked there for news and hear of no new release any more: in the folder AEP was put in
   from, `git pull`, then `node setup.mjs`.
 - The tests keep their files in one temporary folder and clear it.

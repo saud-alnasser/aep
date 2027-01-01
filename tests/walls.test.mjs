@@ -285,12 +285,14 @@ test('a wall that could not look lets nothing pass: too slow it stops the line a
   delete at.env.AEP_WALL_MS;
   const copy = path.join(at.top, 'copy');
   for (const part of ['claude/hooks', 'lib']) fs.cpSync(path.join(HERE, part), path.join(copy, part), { recursive: true });
-  for (const [name, text] of [['lib/out.mjs', 'not a program ('], ['lib/look.mjs', 'export const look = () => { throw new Error("broken"); };'], ['lib/look.mjs', null]]) {
+  for (const [name, text] of [['lib/quick.mjs', 'not a program ('], ['lib/out.mjs', 'not a program ('], ['lib/look.mjs', 'export const look = () => { throw new Error("broken"); };'], ['lib/look.mjs', null]]) {
     if (text === null) fs.rmSync(path.join(copy, name)); else fs.writeFileSync(path.join(copy, name), text);
     const run = (its) => spawnSync(process.execPath, [path.join(copy, 'claude/hooks/wall.mjs')], { cwd: at.root, env: at.env, encoding: 'utf8', input: its });
     const its = run(JSON.stringify(input));
     ends({ code: its.status, out: its.stdout, err: its.stderr }, 'ask', /nobody has checked/);
-    assert.equal(run(JSON.stringify({ ...input, tool_input: { command: 'npm test' } })).stdout, '');
+    // Without the part that tells what only reads, every line is the person's to look at.
+    if (!name.endsWith('quick.mjs')) assert.equal(run(JSON.stringify({ ...input, tool_input: { command: 'npm test' } })).stdout, '');
+    else fs.cpSync(path.join(HERE, name), path.join(copy, name));
   }
   const none = spawnSync(process.execPath, [path.join(HERE, 'claude/hooks/wall.mjs')], { env: at.env, encoding: 'utf8', input: 'not json' });
   ends({ code: none.status, out: none.stdout, err: none.stderr }, 'ask', /could not run/);
@@ -306,18 +308,23 @@ test('where output goes is no name of a place, a branch or a file that a line wo
   own.put({ 'draft.md': 'theirs\n' });
   holds(own, 'echo x>draft.md', 'echo x >draft.md', 'git log>draft.md', 'echo x 1> draft.md', 'rm draft.md>/dev/null', 'npm test &>draft.md');
   passes(own, 'echo "x>draft.md"', 'echo x>>draft.md', 'sort <draft.md', 'echo a 2>&1');
+  own.put({ 'n.txt': 'n\n', 'b.txt': 'only copy\n' });
+  holds(own, 'cp n.txt b.txt 2> err.log', 'cp n.txt b.txt>err.log');
   const at = make({ address: 'ben/tool' });
   holds(at, 'git push -q 2>/dev/null', 'git push>/dev/null', 'gh issue create -t x -b y 2>/dev/null');
   assert.match(question(at.wall('git push -q 2>/dev/null')), /^May I push the branch main \(\w+\) to ben\/tool\? /);
 });
 
-test('what AEP or a chat made for a try needs no yes, what may be real does', () => {
+test('what AEP made for a try needs no yes, what may be real does', () => {
   const at = make();
   passes(at, 'dropdb aep_try', 'psql -c "DROP DATABASE IF EXISTS aep_try"', 'docker volume rm aep-pg', 'docker exec aep-pg psql -U x -c "DROP TABLE orders"', 'psql postgres://x@localhost:5432/aep_try -c "TRUNCATE orders"');
   holds(at, 'dropdb shop', 'psql -c "DROP DATABASE shop"', 'docker volume rm aep-pg shop-data', 'psql -d shop -c "DROP TABLE orders"', 'psql postgres://x@db.example/aep_try -c "TRUNCATE orders"', 'dropdb myaep_try');
-  at.chat.use('Bash', { command: 'createdb tryout && docker run -d --name tryout-pg postgres' });
-  passes(at, 'dropdb tryout', 'docker exec tryout-pg psql -c "DROP TABLE x"');
-  holds(at, 'dropdb tryout2', 'dropdb tryout-pg-old');
+  // Was: what the chat had named before counted as made by it. A volume that is only mounted, and "create if not exists", name what was there.
+  for (const command of ['docker run -d --name web -v shop-data:/var/lib/postgresql/data postgres', 'mysql -e "create database if not exists shop"', 'createdb shop || true', 'docker volume create shop-data']) at.chat.use('Bash', { command });
+  holds(at, 'docker volume rm shop-data', 'mysql -e "drop database shop"', 'dropdb shop');
+  // AEP's name on one thing says nothing of another beside it, nor of what lies on a server.
+  holds(at, 'psql shop -c "drop database aep_try; drop table orders"', 'psql -c "drop database aep_try; drop database shop"', 'dropdb -h db.example.com aep_shop', 'dropdb --host=db.example.com aep_shop', 'docker exec aep-tools psql -h db.example.com -d shop -c "drop table orders"', 'psql -d aep_try -c "\\c shop" -c "drop table orders"', 'mysql -hdb.example.com -e "drop database aep_try"');
+  passes(at, 'mysql -h localhost -e "drop database aep_try; drop database `aep_two`"', 'psql -h 127.0.0.1 -d aep_try -c "drop table x"');
   assert.match(question(at.wall('dropdb shop')), /^May I delete the saved data in shop\? /);
   // Notes that agents keep for themselves.
   const notes = path.join(at.env.CLAUDE_CONFIG_DIR, 'projects/x/memory'); fs.mkdirSync(notes, { recursive: true }); fs.writeFileSync(path.join(notes, 'a.md'), 'x'); fs.writeFileSync(path.join(notes, '../chat.jsonl'), 'x');
