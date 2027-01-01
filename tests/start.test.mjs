@@ -14,14 +14,14 @@ const JOB = '# The total in euros\n\n## goal\n\nShow euros.\n\n## limits\n\nNo n
 
 test('stage, kind and rules, once', () => {
   const at = make();
-  assert.match(at.start('rules'), /written nowhere, so treat it as live/);
+  assert.match(at.start('rules'), /written nowhere\.[\s\S]*whatever its risk[\s\S]*Not written in \.aep\/project\.md: stage, users/);
   at.put({ '.aep/project.md': '# Shop\n\n- stage: alpha, nobody uses it\n- kind: websites\n', '.aep/rules.md': '# Rules\n\n- Whole cents.\n' });
-  assert.match(at.start('rules'), /stage: alpha, nobody uses it\. Its users: written nowhere\. Its kind: websites\. A change goes in by itself up to this risk: low[\s\S]*Whole cents/);
+  assert.match(at.start('rules'), /stage: alpha, nobody uses it\. Its users: written nowhere\. Its kind: websites\. A merge goes in by itself whatever its risk[\s\S]*Not written in \.aep\/project\.md: users[\s\S]*Whole cents/);
   at.put({ '.aep/project.md': '- stage: alpha\n\n## goals\n\n- A guest orders in a minute.\n\n## else\n\n- not this\n' });
   assert.match(at.start('rules'), /goals of this project[^\n]*\n\n- A guest orders in a minute\./);
   assert.doesNotMatch(at.start('rules'), /not this/);
   at.put({ '.aep/project.md': '- stage: alpha since 2027-01-03\n- users: none since 2027-01-03\n' });
-  assert.match(at.start('rules'), /by itself unless its risk is high/);
+  assert.match(at.start('rules'), /A merge goes in by itself whatever its risk, since it is theirs, not live and used by nobody else: don't ask\./);
   at.put({ '.aep/project.md': '- format: 2\n' });
   assert.match(at.start('rules'), /has format 2, and this AEP knows up to 1[\s\S]*Whole cents/);
   at.put({ '.aep/project.md': '- format: 1\n- stage: alpha\n' });

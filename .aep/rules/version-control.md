@@ -11,15 +11,17 @@ request.
 
 | Without asking | Only when the human allows it |
 | --- | --- |
-| commit, branch, local rebase, worktrees, local tags | merge, release, publish, push tags, force-push |
+| commit, branch, local rebase, worktrees, local tags | release, publish, push tags, force-push |
+| **merge a change that ships nothing**, once its check passed | merge a change to what ships |
 | read remotes: fetch, `gh pr view`, `gh issue list` | push to `main` |
 | **push the job's branch, open its draft pull request, mark it ready when its proof is there** | force-pushing a branch someone else may hold |
 
-A draft is reversible; a merge is not. Merging waits for the human's yes, and
-`--admin` stays the human's.
+**What ships is a release as soon as it is in `main`:** all that `setup.mjs` installs (`pages/`, `forms/`, `lib/`, `board.mjs`, `claude/`,
+`setup.mjs` itself) and `version.txt`. Such a merge waits for the human's yes, one for each release. All else, such as `.aep/`,
+`tests/`, `evals/`, the README and the checks on GitHub, goes in by itself, but for what the human's wishes hold back: rules about
+what waits for a yes, about keys or releases. The human, 2027-01-02. `--admin` stays the human's.
 
-*Why the line sits there: a commit is reversible in this clone; what leaves it
-may not be.*
+*Why the line sits there: an installed AEP hears of what is in `main`, and the human's other projects take it from there.*
 
 ## Commits
 

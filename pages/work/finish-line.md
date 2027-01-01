@@ -15,7 +15,7 @@ fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/fea
 
 Agents work from these, the notes and the rules, and write no other spec for themselves. A README, a guide or the description of an
 interface is for people: set right in the same change. What lays down from outside what must be built, such as a contract, stays as it is and is
-read when an iteration is planned. A small fix or a try-out touches none of it.
+read when an iteration is planned. A small fix or a try-out touches none of it: its job names the iteration it goes out with, and the Board shows several small ones as one card.
 
 ## From an idea to an iteration they agreed to
 

@@ -108,7 +108,7 @@ test('a pull request: GitHub\'s own failure holds, one it never began does not',
   const head = at.git('rev-parse', 'job');
   const github = ({ checks = [], steps = {}, must = null, base = 'main', view = { number: 7, headRefOid: head, baseRefName: base } }) => at.put({ '../gh.mjs': `const a=process.argv.slice(2).join(' ');const o=(x)=>console.log(JSON.stringify(x));
     if(/^pr view/.test(a)){const v=${JSON.stringify(view)};if(v)o(v);else process.exit(1);}
-    else if(/^pr checks/.test(a)){const c=${JSON.stringify(checks.map(([name, bucket, id]) => ({ name, bucket, link: `https://github.com/ana/shop/actions/runs/1/job/${id}` })))};const m=${JSON.stringify(must)};if(/--required/.test(a)){if(m)o(c.filter(x=>m.includes(x.name)));else process.exit(1);}else if(c.length)o(c);else process.exit(1);}
+    else if(/^pr checks/.test(a)){const c=${JSON.stringify(checks.map(([name, bucket, id]) => ({ name, bucket, link: `https://github.com/ana/shop/actions/runs/1/job/${id}` })))};const m=${JSON.stringify(must)};if(/--required/.test(a)){const none=()=>{console.error("no checks reported on the 'job' branch");process.exit(1)};if(m)o(c.filter(x=>m.includes(x.name)));else none();}else if(c.length)o(c);else {console.error("no checks reported on the 'job' branch");process.exit(1);}}
     else if(/actions\\/runs\\/1\\/jobs/.test(a))console.log(Object.entries(${JSON.stringify(steps)}).filter(x=>x[1]===0).map(x=>x[0]).join('\\n'));` });
   const merges = ['gh pr merge 7 --squash', 'gh pr merge --squash -R ana/shop 7', 'gh pr merge https://github.com/ana/shop/pull/7', 'gh api -X PUT repos/ana/shop/pulls/7/merge'];
   const tool = () => at.wall('', { tool: 'mcp__github__merge_pull_request', input: { owner: 'ana', repo: 'shop', pullNumber: 7 } });

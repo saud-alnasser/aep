@@ -1,7 +1,8 @@
 ---
 iteration: i2
-proof: tried on invented products, `.aep/notes/trials.md`
+proof: `tests/merge.test.mjs`
 ---
 # Finished means in main, as far as you allow
 
-Each change says its risk. What nobody uses takes every change that passed, but for one that can't be undone or costs money. What is live takes them up to your limit, and a second agent says the risk as well. The rest waits for your yes.
+Whose project it is comes first, then whether it is live and whether others use it, then the risk. A program works that out and tells each chat, so nobody asks
+you about a merge that can hurt no one. What can't be undone, money, keys and somebody else's project always wait.

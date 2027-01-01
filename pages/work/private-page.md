@@ -31,13 +31,13 @@ The page of `<AEP>/board.mjs` beside a project's chat, on the phone and on other
 "Set up the Board for this project" means this. It stands on Claude's servers, and only the person can open it. What is under `## private` and what opens
 on this computer alone stays here; their wishes and notes never go there.
 
-Run `node "<AEP>/lib/feed.mjs"` in the project and do what it prints. From then on a line at the start or the end of a turn names the one call that
-brings it up to date, and only when a card moved, came, went or wants something. The data goes from a file: it costs you the call, not its contents.
+Run `node "<AEP>/lib/feed.mjs"` in the project and do what it prints. From then on a program on this computer keeps it up to date while chats work here, within half a minute, and no chat does
+anything for it. What it shows is saved in one private Sheet, "Board data", with a tab for each project. Work for an authority or a client has a Sheet of its own: `feed.mjs sheet <address> alone`.
 
 - A thread of that Claude project makes it, so that it stands in the project's own list.
 - Someone else's project: only after the person's yes. Their project without `.aep/` has a board too.
 - They don't want one: `feed.mjs up none`. They deleted it: `feed.mjs up gone`, and a new one only when they want it.
-- It is as old as the last chat that wrote, and says so above the cards. What an answer on it says reaches the chat as their comment. It is never a yes
+- How old it is stands above the cards. Nothing is saved while this computer is off. What an answer on it says reaches the chat as their comment. It is never a yes
   to something a stop holds.
 
-A chat in the cloud has no board of its own: what it does shows once it is in main.
+A chat in the cloud can't save there: what it does shows once it is in main and this computer has it.

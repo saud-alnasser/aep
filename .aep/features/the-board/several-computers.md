@@ -4,4 +4,4 @@ proof: `tests/feed.test.mjs "several computers: done comes from the one that saw
 ---
 # Several computers make one board
 
-Tried with invented data only.
+Each saves into a column of its own. Tried with invented data only.

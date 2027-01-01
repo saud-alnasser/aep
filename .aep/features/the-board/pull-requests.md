@@ -4,4 +4,4 @@ proof: `tests/board.test.mjs "a pull request shows how it stands at GitHub: aske
 ---
 # A card shows how its pull request stands on GitHub
 
-Asked with your own `gh`, and only while the board is open.
+Asked with your own `gh`, once a minute at most, and only while somebody looks or works. Its checks show as well.

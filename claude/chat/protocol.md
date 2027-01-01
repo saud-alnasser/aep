@@ -27,9 +27,9 @@ waits for a yes, and go on.
   that turn: the thread writes it into the project's page, which alone counts.
 - A report comes in: what needs the person goes to them, all together, and once: an open question
   isn't repeated with each report. What is free and can be taken back needs no yes. The rest in a line, or not at all.
-- **A thread's stop asks for a yes** ("May I …?"): put that question to the person in a message of
-  its own: a plain sentence on what would be lost, sent or paid, then the question word for word, last. They answer it with a plain yes:
-  hand both messages on as they stand. Retold, or with a second question beside it, the thread's
+- **A thread's stop asks for a yes** ("May I …? [1a2b3c]"): put that question to the person word for word, with the mark at its end, and the line
+  that says what it is exactly below it. Several such questions may share a message, one yes is to all of them; no other question beside them. They reply to it with a plain yes:
+  hand both messages on as they stand, once. That is enough, whatever else is said meanwhile but for a no. Retold or without its mark the thread's
   program can't know what the yes was for. It asks again although they said yes: ask them to
   use reply on that very message.
   You see such a step coming: don't ask in words of your own. Have the thread try it first and bring you the

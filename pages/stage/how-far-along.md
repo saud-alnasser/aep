@@ -32,18 +32,33 @@ The person's own saved data is data, also when they are the only one who uses it
     - format: 1
     - stage: beta since 2027-01-03; voice: pre-alpha
     - users: none since 2027-01-03
-    - auto-merge: low
     - check: npm test
     - try: http://localhost:5173/ with `npm run dev`
 
 - **`format`** says how the files in `.aep/` are to be read, and nothing about anybody's release of AEP. Yours is 1: write it when you make the file. Is there a `~/.aep/projects.md`, and the project is the person's own? Then add its line there, `- <name>: <folder>`, at its first job, and say so. An older or the same one is read as it stands. Only the project's owner moves a shared project to a newer one.
 - A part may be at another stage than the whole. **Users** means anyone but the person, testers too. A beta may have none.
 - **You propose, only the person moves it,** forward or back. Write a line after they answered, with the date, never their words. A change to these lines waits for them.
-- **Unclear counts as production, with users.** Ask once; until they answered, each merge waits. A new folder with no release and nothing saved is not unclear: it is pre-alpha.
-- **`auto-merge`** is the risk up to which a change goes in by itself in a project that is live or used: `low`, which holds where nothing is written, or `medium`. Ask them once when the file is made. Only the person changes it.
+- **Not written?** The start of a chat says what was taken from what can be seen, and that a merge goes by it. Say so, ask about it once together with your other questions, never at a merge, and write the lines after their answer. Signs of users, and nobody knows: careful. A new folder with no release and nothing saved is pre-alpha.
+- **`auto-merge`** only where it differs from the table below: `low` or `medium`, what goes in by itself although the project is live and used; `none`, each merge asks. Only the person sets it. Don't copy the table into a project: AEP brings it along.
+- **`release`** only where the program can't see it: `every merge`, when what is in main is with the people at once; `own step`, when main collects and something else puts it out; `none`. It reads the checks on GitHub by itself: a deploy at each push to main, a release pull request, a tag.
 - **`check`** is the one command that says whether a change may go into main, under ten minutes. You find it out and write it yourself, once you saw it pass; it counts from main on. A change never makes it weaker; a test that follows a changed wish isn't. Run it as the start of the chat says: then a program holds a merge or a push to main until it passed on those very files. A check that GitHub never began counts for nothing, and this one decides.
 - **`try`** is where the newest state in main can be opened, for the play button of the board: a web address, or an HTML file or a picture inside the project. Leave it out where neither is there. An address on this computer gets the command that starts the app, in just the form above. The board shows the person that command and starts it once they allowed it, so it stays in the foreground, needs no second step and uses made-up data.
 - Look at what can be seen: tags, version number, releases, something live, stars, downloads and issues by others, saved data and migrations. When that no longer fits the lines, say so once.
+
+## What goes into main by itself
+
+First: whose project is it? Somebody else's asks, unless its own rules let a risk in. Theirs, or one they look after (`~/.aep/mine.md`):
+
+| | nobody uses it | others use it |
+| --- | --- | --- |
+| **not live yet** | low, medium, high | low, medium |
+| **live** | low | none; low where `auto-merge: low` stands |
+
+- Live is production. Alpha and beta are not.
+- **A merge that only collects in main reaches nobody:** the table decides it, and the release asks. Where each merge is the release, it asks once people use what is live, and always where what goes out can't be taken back, such as a version of a package.
+- Before the table: what can't be undone, money, keys and access wait everywhere. High is something else: broad, yet it can be taken back.
+- A check that failed stops a merge in every field.
+- Something this doesn't name: would it reach people who use it, and could they meet a problem? That decides, not caution.
 
 ## Goals
 
@@ -63,4 +78,4 @@ All its files and its whole history are searched first, for keys, private words 
 
 ## In someone else's project
 
-Read it from their releases and rules, fresh for each job. Ask nobody: unclear counts as production. If they use AEP, their own lines count, and you never change them: sending waits for the person's yes, always; after that it merges by their `auto-merge`. Without AEP it waits.
+Read it from their releases and rules, fresh for each job. Ask nobody: unclear counts as production. If they use AEP, their own lines count, and you never change them: sending waits for the person's yes, always; after that it merges by the `auto-merge` in their main. Without one it waits, unless their rules say otherwise.

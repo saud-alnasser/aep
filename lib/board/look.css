@@ -286,6 +286,9 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .ok{stroke:var(--done)}
 .go-on{stroke:var(--work)}
 /* a pull request as GitHub shows it */
+.facts .ck-passed{color:light-dark(#1a7f37,#3fb950)}
+.facts .ck-failed{color:light-dark(#cf222e,#f85149)}
+.facts .ck-running,.facts .ck-unstarted{color:var(--mut)}
 .pr-open svg{color:light-dark(#1a7f37,#3fb950)}
 .pr-merged svg{color:light-dark(#8250df,#a371f7)}
 .pr-closed svg{color:light-dark(#cf222e,#f85149)}

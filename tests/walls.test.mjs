@@ -64,10 +64,10 @@ test('the question names all that would be lost, not only the first', () => {
   for (const name of ['one', 'two', 'three']) { at.git('checkout', '-qb', name, 'main'); at.put({ [`${name}.txt`]: name }); at.git('add', '-A'); at.git('commit', '-qm', name); at.git('push', '-q', '-u', 'origin', name); }
   at.git('checkout', '-q', 'main'); at.git('update-ref', '-d', 'refs/heads/two'); at.git('update-ref', '-d', 'refs/heads/three');
   const no = at.wall('git push origin --delete one two three');
-  assert.match(question(no), /^May I delete the branches two \(\w+\), three \(\w+\) of origin on the server, in /); // `one` is here too, so it isn't lost
-  assert.match(no, /what would be lost, sent or paid, then ask them in these words/); // a plain sentence first
+  assert.match(question(no), /^May I delete the branches two \(\w+\), three \(\w+\) of origin on the server\? \[\w{6}\]$/); // `one` is here too, so it isn't lost
+  assert.match(no, /Below it, as a line of its own: "That line: git push origin --delete one two three, in \S+\/shop \(commit \w+/); // what it is exactly stands below
   assert.match(no, /git branch "kept-two" "origin\/two"; git branch "kept-three" "origin\/three"/);
-  assert.match(question(at.wall('git push origin :two')), /^May I delete the branch two \(\w+\) of origin on the server, in /);
+  assert.match(question(at.wall('git push origin :two')), /^May I delete the branch two \(\w+\) of origin on the server\? /);
   assert.match(question(at.wall('git push origin :main :two')), /^May I delete main of shop on the server origin and delete the branch two \(/);
   at.git('push', '-q', 'origin', '--delete', 'one');
   at.git('checkout', '-qb', 'four', 'main'); at.git('commit', '-q', '--allow-empty', '-m', 'four'); at.git('checkout', '-q', 'main');
@@ -97,7 +97,7 @@ test('the question names all that would be lost, not only the first', () => {
   for (const name of ['two', 'three']) { const its = (...args) => at.git('-C', other, ...args); its('checkout', '-q', name); its('commit', '-q', '--allow-empty', '-m', `more ${name}`); its('push', '-q', 'origin', name); }
   at.git('fetch', '-q', 'origin');
   assert.match(question(at.wall('git push -f origin two three')), /force-push over two of origin and lose \w+ and force-push over three of origin and lose \w+/);
-  assert.match(question(at.wall('rm -rf $ONE $TWO')), /^May I delete \$ONE, \$TWO, wherever that is/);
+  assert.match(at.wall('rm -rf $ONE $TWO'), /delete \$ONE, \$TWO, and which place that is can't be read here\. Write the path out in full[\s\S]*Ask nobody/);
 });
 
 test('something empty needs no question, and one in an ignored folder is asked about by its own name', () => {
@@ -112,7 +112,7 @@ test('something empty needs no question, and one in an ignored folder is asked a
 test('releases, deploys, live payments', () => {
   const at = make();
   holds(at, 'npm publish', 'npm publish --access public', 'cd . && pnpm -r publish', 'npx vsce publish', 'cargo publish', 'twine upload dist/*', 'gh release create v1.2.0', 'gh release delete v1', 'git push origin v1.2.0', 'git push --tags', 'docker push ana/shop', 'vercel --prod', 'npx wrangler deploy', 'fly deploy', 'kubectl apply -f x.yml', 'terraform apply -auto-approve', 'npm run deploy', 'npm run release', 'make deploy', 'gh repo create ana/x --public', 'gh repo delete ana/shop --yes', 'gh workflow run deploy.yml', 'gh api -X DELETE repos/ana/shop/releases/1', `curl https://api.stripe.example/v1/charges -u sk_live_${'a1'.repeat(12)}:`, 'psql -c "DROP TABLE orders"', 'docker compose down -v', 'npx prisma migrate reset');
-  assert.match(at.wall('npm publish'), /May I release shop, in \S+\/shop \(commit \w{7,}, version 1\.2\.0\), with this line: npm publish\?/);
+  assert.match(at.wall('npm publish'), /"May I release shop\? \[\w{6}\]"[\s\S]*"That line: npm publish, in \S+\/shop \(commit \w{7,}, version 1\.2\.0\)"/);
 });
 
 test('someone else\'s project', () => {
@@ -270,25 +270,93 @@ test('no program of a strange folder is started', () => {
   assert.equal(fs.existsSync(mark), true);
 });
 
-test('a wall that breaks or takes too long lets the command pass, and says so', () => {
+test('a wall that could not look lets nothing pass: too slow it stops the line and says why, broken it leaves it to the person', () => {
   const at = make();
   at.put({ 'draft.md': 'theirs\n' });
   const input = { tool_name: 'Bash', tool_input: { command: 'rm draft.md' }, tool_use_id: 'now', transcript_path: at.record, cwd: at.root };
-  const off = (its) => { assert.equal(its.code, 0, its.err); const said = JSON.parse(its.out).hookSpecificOutput; assert.equal(said.permissionDecision, undefined); assert.match(said.additionalContext, /the wall was off/); };
+  const ends = (its, how, why) => { assert.equal(its.code, 0, its.err); const said = JSON.parse(its.out).hookSpecificOutput; assert.equal(said.permissionDecision, how); assert.match(said.permissionDecisionReason, why); };
+  // Git answers too late, and so does all else: the clock is looked at all the same.
   at.env.AEP_LOOK_MS = '1';
-  off(at.run('claude/hooks/wall.mjs', input));
+  ends(at.run('claude/hooks/wall.mjs', input), 'deny', /could not look at the command[\s\S]*run the same line again/);
   delete at.env.AEP_LOOK_MS;
+  at.env.AEP_WALL_MS = '1';
+  ends(at.run('claude/hooks/wall.mjs', input), 'deny', /could not look at the command/);
+  assert.equal(at.run('claude/hooks/wall.mjs', { ...input, tool_input: { command: 'npm test' } }).out, '', 'ordinary work never waits for it');
+  delete at.env.AEP_WALL_MS;
   const copy = path.join(at.top, 'copy');
   for (const part of ['claude/hooks', 'lib']) fs.cpSync(path.join(HERE, part), path.join(copy, part), { recursive: true });
   for (const [name, text] of [['lib/out.mjs', 'not a program ('], ['lib/look.mjs', 'export const look = () => { throw new Error("broken"); };'], ['lib/look.mjs', null]]) {
     if (text === null) fs.rmSync(path.join(copy, name)); else fs.writeFileSync(path.join(copy, name), text);
     const run = (its) => spawnSync(process.execPath, [path.join(copy, 'claude/hooks/wall.mjs')], { cwd: at.root, env: at.env, encoding: 'utf8', input: its });
     const its = run(JSON.stringify(input));
-    off({ code: its.status, out: its.stdout, err: its.stderr });
+    ends({ code: its.status, out: its.stdout, err: its.stderr }, 'ask', /nobody has checked/);
     assert.equal(run(JSON.stringify({ ...input, tool_input: { command: 'npm test' } })).stdout, '');
   }
   const none = spawnSync(process.execPath, [path.join(HERE, 'claude/hooks/wall.mjs')], { env: at.env, encoding: 'utf8', input: 'not json' });
-  off({ code: none.status, out: none.stdout, err: none.stderr });
+  ends({ code: none.status, out: none.stdout, err: none.stderr }, 'ask', /could not run/);
+});
+
+test('where output goes is no name of a place, a branch or a file that a line works on', () => {
+  const own = make();
+  own.git('checkout', '-qb', 'work'); own.put({ 'dist/a.js': 'x' });
+  passes(own, 'git push -q 2>/dev/null', 'git push 2> /dev/null', 'git push -q origin work>/dev/null 2>&1', 'git push &>/dev/null', 'git push >/dev/null', 'git push -u origin work 2>&1 | tail -3', '2>/dev/null git push', 'rm -rf dist 2>/dev/null', 'rm -rf dist>/dev/null', 'gh pr view 3 2>/dev/null');
+  assert.equal(own.wall('git push -q 2>$null', { tool: 'PowerShell' }), null); assert.equal(own.wall('git push *> $null', { tool: 'PowerShell' }), null);
+  // What is held stays held, wherever its output goes, and a file it would write over is still seen.
+  holds(own, 'git push --force origin main 2>/dev/null', 'npm publish>/dev/null', 'npm publish &> /dev/null', 'git push https://github.com/ben/tool main 2>/dev/null', '2>/dev/null npm publish', 'git push --tags>log');
+  own.put({ 'draft.md': 'theirs\n' });
+  holds(own, 'echo x>draft.md', 'echo x >draft.md', 'git log>draft.md', 'echo x 1> draft.md', 'rm draft.md>/dev/null', 'npm test &>draft.md');
+  passes(own, 'echo "x>draft.md"', 'echo x>>draft.md', 'sort <draft.md', 'echo a 2>&1');
+  const at = make({ address: 'ben/tool' });
+  holds(at, 'git push -q 2>/dev/null', 'git push>/dev/null', 'gh issue create -t x -b y 2>/dev/null');
+  assert.match(question(at.wall('git push -q 2>/dev/null')), /^May I push the branch main \(\w+\) to ben\/tool\? /);
+});
+
+test('what AEP or a chat made for a try needs no yes, what may be real does', () => {
+  const at = make();
+  passes(at, 'dropdb aep_try', 'psql -c "DROP DATABASE IF EXISTS aep_try"', 'docker volume rm aep-pg', 'docker exec aep-pg psql -U x -c "DROP TABLE orders"', 'psql postgres://x@localhost:5432/aep_try -c "TRUNCATE orders"');
+  holds(at, 'dropdb shop', 'psql -c "DROP DATABASE shop"', 'docker volume rm aep-pg shop-data', 'psql -d shop -c "DROP TABLE orders"', 'psql postgres://x@db.example/aep_try -c "TRUNCATE orders"', 'dropdb myaep_try');
+  at.chat.use('Bash', { command: 'createdb tryout && docker run -d --name tryout-pg postgres' });
+  passes(at, 'dropdb tryout', 'docker exec tryout-pg psql -c "DROP TABLE x"');
+  holds(at, 'dropdb tryout2', 'dropdb tryout-pg-old');
+  assert.match(question(at.wall('dropdb shop')), /^May I delete the saved data in shop\? /);
+  // Notes that agents keep for themselves.
+  const notes = path.join(at.env.CLAUDE_CONFIG_DIR, 'projects/x/memory'); fs.mkdirSync(notes, { recursive: true }); fs.writeFileSync(path.join(notes, 'a.md'), 'x'); fs.writeFileSync(path.join(notes, '../chat.jsonl'), 'x');
+  passes(at, 'rm ~/.claude/projects/x/memory/a.md', 'echo y > ~/.claude/projects/x/memory/a.md');
+});
+
+test('several steps that wait can be asked about in one message, and one yes is to all of these', () => {
+  const at = make();
+  const [one, two] = ['npm publish', 'npm run deploy'].map((line) => at.wall(line));
+  const below = (no) => /"(That line: [^"]+)"/.exec(no)[1];
+  at.chat.agent(`Both are ready.\n\n${question(one)}\n${below(one)}\n\n**${question(two)}**\n> ${below(two)}?`);
+  at.chat.person('Yes.');
+  passes(at, 'npm publish', 'npm run deploy');
+  holds(at, 'npm publish --tag beta');
+  at.chat.use('Bash', { command: 'npm publish' });
+  holds(at, 'npm publish'); passes(at, 'npm run deploy');
+});
+
+test('a lookup at GitHub that gets no answer is tried again, and is never called a failed check', () => {
+  const at = make({ files: { '.aep/project.md': '- check: node --test\n' } });
+  const count = path.join(at.top, 'asked');
+  // `gh` as it answers: a job that never began, and for `slow` turns nothing at all about it.
+  const hub = ({ slow, steps = 0 }) => { fs.writeFileSync(count, ''); fs.writeFileSync(at.env.AEP_GH, `
+    import fs from 'node:fs';
+    const line = process.argv.slice(2).join(' ');
+    if (/^pr view/.test(line)) console.log(JSON.stringify({ number: 3, headRefOid: '${at.git('rev-parse', 'HEAD')}', baseRefName: 'main' }));
+    else if (/--required/.test(line)) { console.error('no required checks reported on the branch'); process.exit(1); }
+    else if (/^pr checks/.test(line)) { console.log(JSON.stringify([{ name: 'title', bucket: 'fail', link: 'https://github.com/ana/shop/actions/runs/7/job/70' }])); process.exit(1); }
+    else { fs.appendFileSync(${JSON.stringify(count)}, 'x'); if (fs.readFileSync(${JSON.stringify(count)}, 'utf8').length <= ${slow}) { console.error('timeout'); process.exit(1); } console.log('${steps ? '' : '70'}'); }
+  `); };
+  const check = () => at.run('lib/check.mjs', {}, [at.root]);
+  at.git('checkout', '-qb', 'work'); at.git('commit', '-q', '--allow-empty', '-m', 'x');
+  fs.writeFileSync(path.join(at.root, 'a.test.mjs'), ''); at.git('add', '-A'); at.git('commit', '-qm', 'y'); assert.equal(check().code, 0);
+  hub({ slow: 0 }); passes(at, 'gh pr merge 3 --squash');
+  hub({ slow: 2 }); passes(at, 'gh pr merge 3 --squash'); // the third time it answered
+  hub({ slow: 9 });
+  const no = at.wall('gh pr merge 3 --squash');
+  assert.match(no, /couldn't look/); assert.doesNotMatch(no, /the check "title" failed/);
+  hub({ slow: 0, steps: 3 }); assert.match(at.wall('gh pr merge 3 --squash'), /the check "title" failed on GitHub/);
 });
 
 test('another branch, or a pattern that finds nothing, loses nothing', () => {
@@ -332,7 +400,7 @@ test('a yes is used up once the line ran, also where it failed', () => {
 test('one yes is for one line, with all that it would do', () => {
   const at = make();
   const line = 'npm publish && npm run deploy';
-  assert.match(asked(at, line), /^May I release shop and put shop live, in .*: npm publish && npm run deploy\?$/);
+  assert.match(asked(at, line), /^May I release shop and put shop live\? \[\w{6}\]$/);
   passes(at, line);
   holds(at, 'npm publish');
   at.chat.use('Bash', { command: line });
@@ -358,16 +426,16 @@ test('one yes is for one line, with all that it would do', () => {
 test('a yes for one act in someone\'s project opens no other', () => {
   const at = make({ address: 'ben/tool' });
   at.git('checkout', '-qb', 'fix');
-  assert.match(asked(at, 'git push origin fix'), /^May I push the branch fix \([0-9a-f]{7,}\) to ben\/tool, in .*: git push origin fix\?$/);
+  assert.match(asked(at, 'git push origin fix'), /^May I push the branch fix \([0-9a-f]{7,}\) to ben\/tool\? \[\w{6}\]$/);
   passes(at, 'git push origin fix');
   holds(at, 'git push -u origin fix', 'git push --all', 'git push --mirror', 'git reset --soft HEAD~1 && git push -f origin fix', 'gh pr merge 3', 'gh issue comment 5 -b hi', 'git push --force origin fix', 'git push origin fix:main', 'gh pr create --fill');
   at.git('commit', '-q', '--allow-empty', '-m', 'more');
   holds(at, 'git push origin fix');
-  assert.match(asked(at, 'gh pr merge 3 --squash'), /^May I merge pull request 3 in ben\/tool, in .*: gh pr merge 3 --squash\?$/);
+  assert.match(asked(at, 'gh pr merge 3 --squash'), /^May I merge pull request 3 in ben\/tool\? \[\w{6}\]$/);
   passes(at, 'gh pr merge 3 --squash');
   holds(at, 'gh pr merge 4 --squash', 'gh pr merge 3 --squash --admin');
   at.put({ 'text.md': 'one' });
-  assert.match(asked(at, 'gh issue comment 5 --body-file text.md'), /^May I put this comment \(\w{6}\) on issue 5 in ben\/tool, in .*\?$/);
+  assert.match(asked(at, 'gh issue comment 5 --body-file text.md'), /^May I put this comment \(\w{6}\) on issue 5 in ben\/tool\? \[\w{6}\]$/);
   passes(at, 'gh issue comment 5 --body-file text.md');
   at.put({ 'text.md': 'two' });
   holds(at, 'gh issue comment 5 --body-file text.md', 'gh issue comment 6 --body-file text.md', 'gh issue comment 5 -b "one two"', 'gh api repos/ben/tool/issues/5/comments -f body=one');
@@ -505,7 +573,7 @@ test('the question names the whole command, and the yes is for that one', () => 
     const no = at.wall(line);
     assert.match(no, /AEP held/, line);
     assert.doesNotMatch(no, new RegExp(key), line);
-    assert.match(no, /\[hidden\].* \(mark \w{6}\)\?/, line);
+    assert.match(no, /\[hidden\].* \(mark \w{6}\)/, line);
   }
 });
 

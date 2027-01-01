@@ -9,8 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { ask, inMain, isMain, project } from '../../lib/git.mjs';
 import { named } from '../../lib/check.mjs';
-import { all as lines, early, inWords, outside, own } from '../../lib/finish.mjs';
+import { all as lines, early, inWords as stands, outside, own } from '../../lib/finish.mjs';
 import { fives } from '../../lib/look.mjs';
+import { inWords, rule } from '../../lib/merge.mjs';
 import { newer } from '../../lib/newer.mjs';
 import { due } from '../../lib/feed.mjs';
 import { jobPage, key, openJobs } from '../../lib/record.mjs';
@@ -31,8 +32,7 @@ function loaded(root) {
 function rules(root) {
   const page = read(own(root, 'project.md') ?? '');
   const line = (name) => new RegExp(`^(?:- *)?${name}: *(.+)$`, 'mi').exec(page)?.[1];
-  const free = /^((pre-)?alpha|beta)\b/i.test(line('stage') ?? '') && /^(none|nobody)\b/i.test(line('users') ?? '');
-  const said = [`This project's stage: ${line('stage') ?? 'written nowhere, so treat it as live unless it is new and empty'}. Its users: ${line('users') ?? 'written nowhere'}. Its kind: ${line('kind') ?? 'written nowhere'}. ${free ? 'So a change goes in by itself unless its risk is high' : `A change goes in by itself up to this risk: ${line('auto-merge') ?? 'low'}`}.`];
+  const said = [`This project's stage: ${line('stage') ?? 'written nowhere'}. Its users: ${line('users') ?? 'written nowhere'}. Its kind: ${line('kind') ?? 'written nowhere'}. ${inWords(rule(root))}`];
   const at = project(root);
   const check = at && named(at);
   if (check || (at && page)) said.push(check ? `Its check before main: ${check}. Run it on the last commit with node "${slashes(path.resolve(import.meta.dirname, '../../lib/check.mjs'))}" <work folder>: a merge or a push to main waits until it passed there.` : 'Its main names no check, so no program stops a merge after a failed one. Found out how it is tested? Write it into .aep/project.md, as `- check: <command>`.');
@@ -40,7 +40,7 @@ function rules(root) {
   if (format > FORMAT) said.push(`This project's .aep/ has format ${format}, and this AEP knows up to ${FORMAT}. Read there what you can, write nothing in it, and tell the person that an update of AEP would help.`);
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
-  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`, a folder for each area: open only those you touch. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
+  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`, a folder for each area: open only those you touch. ${stands(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
   // In a project without AEP others change what it does and write no page: said from where somebody last looked.
   const seen = !fs.existsSync(path.join(root, '.aep')) && /^(?:- *)?seen: *([0-9a-f]{7,40})\b/mi.exec(page)?.[1];
   const head = seen && ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master'].find((ref) => ask(root, 'rev-parse', '--verify', '-q', ref) !== null);
@@ -152,7 +152,7 @@ function started(root, input, five) {
   if (five || input.hook_event_name === 'SubagentStart') return job(root, input, five);
   const its = project(root);
   maybe(() => { if (its) keepOut(its); });
-  return [maybe(() => room(root)), maybe(() => its && finished(its)), maybe(() => (input.source === 'startup' && its ? due(its.root) : '')), job(root, input, five)].filter(Boolean).join('\n\n');
+  return [maybe(() => room(root)), maybe(() => its && finished(its)), job(root, input, five)].filter(Boolean).join('\n\n');
 }
 
 /** What must not keep the job from coming back. */
@@ -167,7 +167,8 @@ try {
   const main = process.argv[2] === 'job' ? started(root, input, five) : five ? '' : process.argv[2] === 'notes' ? notes(root) : project(root) || fs.existsSync(path.join(root, '.aep')) ? rules(root) : '';
   // Only the person's list says that a project stays on version 5: a file in a stranger's project doesn't.
   const old = five && process.argv[2] === 'job' && maybe(() => fives().includes(key(project(root)?.store ?? '')) && 'This project stays on AEP version 5. The page of AEP 6 (rules/aep.md) and the wishes below it are for other projects and don\'t count here: do the work, its reviews, its messages and its reports the way version 5 says, as if AEP 6 weren\'t installed.');
-  const said = [main, news, old].filter(Boolean).join('\n\n');
+  const shows = process.argv[2] === 'job' && !five && input.source === 'startup' && input.hook_event_name !== 'SubagentStart' ? due(root) : '';
+  const said = [shows, main, news, old].filter(Boolean).join('\n\n');
   // A server that never answers would keep the process, and so the chat, waiting.
   process.stdout.write(said ? JSON.stringify({ hookSpecificOutput: { hookEventName: input.hook_event_name ?? 'SessionStart', additionalContext: said } }) : '', () => process.exit(0));
 } catch (error) {

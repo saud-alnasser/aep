@@ -1,14 +1,47 @@
 # Changelog
 
-## Unreleased
+## 6.3.3
 
-- **The Board in Claude needs no program any more.** Each Claude project has one page named "Board", beside its chat under +, Custom view. A chat of the
-  project makes it, and brings it up to date at the start or the end of a turn when a card moved, came, went or wants something. It says how old it is. The
-  page for all projects, "Boards", and the app that had to be installed are gone: delete that page and the app if you have them.
-- A chat that starts is told plainly to put up a missing Board, with each step; before, the line was easy to pass over, and the page's file lay where a chat may not
-  take it from.
+Repairs, and two things asked for: fewer questions, and no work that nobody sees. The files of a project work as they are.
+
+**The board**
+
+- **The Board in Claude keeps itself up to date.** A program on your computer saves what it shows into a private Sheet of yours, "Board data", while
+  chats work, within half a minute and without tokens. The page under +, Custom view reads it. Put it up once: "set up the Board for this project". A page from
+  before is put up anew the same way. The page for all projects, "Boards", and the app that had to be installed are gone. Chats in the cloud can't save there.
+- **It shows only real work.** A card is a line of the plan or a job, never a chat. A chat and its helpers show on the card of their job, each helper with what it is
+  for. What nobody agreed to yet looks like a suggestion. A repair release in work has its own place in the line, and keeps what was done in it.
+- A card says how its pull request and its checks stand, and how its chat does: works, waits for you, stopped.
+
+**Merges**
+
+- **AEP decides by itself which merge asks you.** Whose project comes first; then whether it is live, and whether others use it. Nobody uses it and it isn't live:
+  all goes in. Used, not live: high risk asks. Live, not used: medium as well. Both: all asks, unless `auto-merge: low` stands in `project.md`. That line counts only there now.
+- It reads from your checks on GitHub whether a merge only collects in main or is the release. Only the release asks then. Where the stage or the users stand nowhere, it
+  says what it took from what it saw, and asks once.
+- High risk now means that many would meet the mistake. What can't be taken back waits everywhere, whatever its risk.
+
+**Jobs**
+
+- **Every piece of work is a job,** a small fix too: one command makes its folder, its branch and a page of a few lines, in the iteration or repair release in work. Several small ones
+  are one card. A commit of work without a job is held once, and the agent writes the page.
+
+**The stops**
+
+- **A stop that couldn't look no longer lets the command through.** Too slow, it holds the line and says so; broken, Claude Code asks you. It is faster, too: what a build
+  makes again is no longer searched.
+- **A question is one plain sentence** with a short mark, and the details stand below it. Your yes to it in a project's own chat is enough, once, also after you said yes to other things.
+  One message may hold several such questions.
+- No question any more about a path that can't be read (the agent writes it out), an agent's own notes, and a database or container that the chat made or that is named `aep-…`.
+- Where the output goes is no longer taken for a name: `git push 2>/dev/null` is a push to your own project. A file that Git's output would write over is now seen.
+- GitHub gives no answer: it is asked again, and then that is said. Before, it could be called a failed check.
+- Build output that was set aside under `held/theirs-…` can be cleared.
+
+**Else**
+
 - The folder `v6/` is gone. AEP 6.3.0 and older looked there for news and hear of no new release any more: in the folder AEP was put in
   from, `git pull`, then `node setup.mjs`.
+- The tests keep their files in one temporary folder and clear it.
 
 ## 6.3.2
 

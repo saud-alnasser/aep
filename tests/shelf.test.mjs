@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
+import { room } from './room.mjs';
 import path from 'node:path';
 
-const top = fs.mkdtempSync(path.join(os.tmpdir(), 'aep-page-'));
+const top = room();
 process.env.AEP_HOME = path.join(top, 'home');
 const { due, files, isUp, lay, open } = await import('../lib/shelf.mjs');
 const put = (name, text) => { const file = path.join(top, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };

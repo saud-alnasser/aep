@@ -1,6 +1,6 @@
 // A browser of this computer without a window, spoken to directly: nothing is installed for it. Null where there is none.
 import fs from 'node:fs';
-import os from 'node:os';
+import { room } from './room.mjs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
@@ -12,7 +12,7 @@ const PLACES = {
 export async function browser({ width = 1280, height = 800, touch = false } = {}) {
   const file = PLACES.find((one) => fs.existsSync(one));
   if (!file || !globalThis.WebSocket) return null;
-  const own = fs.mkdtempSync(path.join(os.tmpdir(), 'aep-browser-'));
+  const own = room();
   const its = spawn(file, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${own}`, '--no-first-run', '--disable-gpu', '--disable-extensions', '--mute-audio', 'about:blank'], { stdio: 'ignore', windowsHide: true });
   const gone = new Promise((done) => { its.on('exit', done); its.on('error', done); });
   const end = async () => {

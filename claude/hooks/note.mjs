@@ -1,9 +1,10 @@
 // What the board can't read from files: that a chat or a helper began, stopped or ended, one
-// line each in ~/.aep/state/board/. It runs beside the chat, says nothing to it, and only in a project that Git knows.
+// line each in ~/.aep/state/board/. And it sees to it that the Board in Claude is kept up to date. It runs beside the chat, says nothing to it, and only in a project that Git knows.
 import fs from 'node:fs';
 import path from 'node:path';
 import { project } from '../../lib/git.mjs';
-import { follow, helperFile, known, noted, running, where } from '../../lib/board.mjs';
+import { keep } from '../../lib/keep.mjs';
+import { follow, helperFile, known, noted, running, SEES, where } from '../../lib/board.mjs';
 
 const MOST = process.env.AEP_TEST_ROOT && Number(process.env.AEP_NOTES_MOST) || 1024 * 1024;
 const WHAT = { SessionStart: 'start', Stop: 'stop', SessionEnd: 'end', SubagentStart: 'helper', SubagentStop: 'helper-end' };
@@ -24,7 +25,7 @@ try {
     if (/stop|end/.test(what)) {
       // Only what came since the last time is read.
       const old = noted(log).get(one.id);
-      const { talk, ...did } = one.agent ? follow(root, helperFile(one.file, one.agent), old?.helpers.get(one.agent)?.did.to) : follow(root, one.file, old?.did.to);
+      const { talk, ...did } = one.agent ? follow(root, helperFile(one.file, one.agent), old?.helpers.get(one.agent)?.did.to) : follow(root, one.file, old?.did.v === SEES ? old.did.to : 0);
       one.did = did;
     }
     fs.mkdirSync(path.dirname(log), { recursive: true });
@@ -33,4 +34,5 @@ try {
     if ((fs.statSync(log, { throwIfNoEntry: false })?.size ?? 0) > MOST) try { const some = known(log, MOST / 2); fs.renameSync(log, `${log}.old`); before = some; } catch { /* another one just did */ }
     fs.appendFileSync(log, `${before}${JSON.stringify(one)}\n`);
   }
+  if (project(root)) keep(root);
 } catch { /* the board knows less then; the chat goes on */ }

@@ -1,14 +1,14 @@
 // A throwaway project with a home of its own and a chat's record, all invented.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { room } from './room.mjs';
 
 export const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function toy({ address = 'ana/shop', files = {} } = {}) {
-  const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'aep-')));
+  const top = room();
   const root = path.join(top, 'shop');
   const record = path.join(top, 'chat.jsonl');
   const put = (its, folder = root) => { for (const [name, text] of Object.entries(its)) { const file = path.join(folder, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); } };
