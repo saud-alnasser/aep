@@ -540,7 +540,16 @@ test('started by an agent it goes on by itself and gives the address back', asyn
   const port = Number(/^http:\/\/127\.0\.0\.1:(\d+)\/\nIt runs/.exec(its.out)?.[1]);
   assert.equal((await ask(port)).code, 200);
   assert.match(at.run('board.mjs', {}, [at.root]).out, /It ran already/);
-  assert.equal(fs.readFileSync(path.join(at.top, 'opened'), 'utf8'), `http://127.0.0.1:${port}/\n`.repeat(2));
+  // No browser opens unless the person asked, and not a second time while a page of it is open.
+  const opened = () => (fs.existsSync(path.join(at.top, 'opened')) ? fs.readFileSync(path.join(at.top, 'opened'), 'utf8') : '');
+  assert.equal(opened(), '');
+  at.run('board.mjs', {}, [at.root, '--open']);
+  assert.equal(opened(), `http://127.0.0.1:${port}/\n`);
+  const page = http.get({ host: '127.0.0.1', port, path: '/live', headers: { 'sec-fetch-site': 'same-origin' } });
+  await new Promise((done) => { page.on('response', done); });
+  at.run('board.mjs', {}, [at.root, '--open']);
+  assert.equal(opened(), `http://127.0.0.1:${port}/\n`);
+  page.destroy();
   await new Promise((done) => { setTimeout(done, 2500); });
   await assert.rejects(ask(port));
 });

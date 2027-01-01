@@ -1,5 +1,7 @@
 // The board of a project: a page on this computer alone, that follows the files by itself.
-//   node board.mjs [<folder>]    opens it. Started once more it opens the one that runs
+//   node board.mjs [<folder>] [--open]    starts it, or finds the one that runs, and says its address
+// A browser is opened only for a person: from their own terminal, or with --open, which an agent adds when they asked to see it.
+// Where a page of it is open already, none is opened a second time.
 // From a terminal it runs there until Ctrl+C. Started by a program, such as an agent, it goes on by itself
 // and gives the address back. Ten minutes after the last page closed it ends. It changes nothing in the project.
 import { execFile, spawn } from 'node:child_process';
@@ -57,8 +59,9 @@ const framed = (url, left = 3) => new Promise((done) => {
 });
 
 /** Whose board answers at a port, or null. */
+let looks = 0;
 const who = (port) => new Promise((done) => {
-  http.get({ host: '127.0.0.1', port, path: '/who', timeout: 1500 }, (its) => { its.resume(); done(its.headers['aep-board'] ?? null); }).on('error', () => done(null)).on('timeout', function late() { this.destroy(); done(null); });
+  http.get({ host: '127.0.0.1', port, path: '/who', timeout: 1500 }, (its) => { its.resume(); looks = Number(its.headers['aep-pages']) || 0; done(its.headers['aep-board'] ?? null); }).on('error', () => done(null)).on('timeout', function late() { this.destroy(); done(null); });
 });
 // Always the same few ports for a project, so that a page that is still open finds it again.
 const ports = Array.from({ length: 10 }, (_, i) => 20000 + (parseInt(id.slice(0, 8), 16) + i * 1013) % 20000);
@@ -192,7 +195,7 @@ function serve(port) {
       return undefined;
     }
     if (ask.method !== 'GET') return no(405);
-    if (ask.url === '/who') return no(204);
+    if (ask.url === '/who') { answer.setHeader('aep-pages', String(pages.size)); return no(204); }
     if (ask.url === '/') return answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/html; charset=utf-8' }).end(page);
     if (ask.url.startsWith('/file?')) return give(ask, answer, no);
     if (ask.url.startsWith('/view?')) return view(ask, answer, no);
@@ -220,7 +223,7 @@ async function begin() {
 
 if (here || process.stdout.isTTY) {
   const { port, mine } = await begin();
-  if (!here) open(address(port));
+  if (!here && !looks) open(address(port));
   console.log(`${address(port)}\n${mine ? 'It follows the project by itself. Ctrl+C ends it.' : 'It runs already.'}`);
   if (!mine) process.exit(0);
   for (const sign of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sign, () => process.exit(0));
@@ -233,7 +236,7 @@ if (here || process.stdout.isTTY) {
     for (const end = Date.now() + 15_000; !port && Date.now() < end;) { await new Promise((done) => { setTimeout(done, 100); }); port = await find(); }
   }
   if (!port) { console.error('The board did not start.\nNext: run this in a terminal, which shows why.'); process.exit(1); }
-  open(address(port));
+  if (process.argv.includes('--open') && !looks) open(address(port));
   console.log(`${address(port)}\n${ran ? 'It ran already' : 'It runs'} and follows the project by itself. It ends ten minutes after the last page closed.`);
   process.exit(0);
 }
