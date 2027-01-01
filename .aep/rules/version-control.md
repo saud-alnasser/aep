@@ -15,7 +15,10 @@ request.
 | read remotes: fetch, `gh pr view`, `gh issue list` | push to `main` |
 | **push the job's branch, open its draft pull request, mark it ready when its proof is there** | force-pushing a branch someone else may hold |
 
-A draft is reversible; a merge is not. Merging waits for the human's yes, and
+**A change that touches only files under `.aep/`** and passed the check is merged without asking, since 2027-01-01: nothing there ships. It
+still waits when it changes what waits for a yes, keys and access or releases, or removes what is saved nowhere else.
+
+A draft is reversible; a merge is not. Any other merge waits for the human's yes, and
 `--admin` stays the human's.
 
 *Why the line sits there: a commit is reversible in this clone; what leaves it
