@@ -94,7 +94,7 @@ function hint(el) {
   if (el === tipOn && T.textContent === text + more) return;
   clearTimeout(tipT);
   const warm = T.classList.contains('on');
-  tipOn = el; T.className = 'float';
+  tipOn = el; T.classList.remove('on');
   tipT = setTimeout(() => {
     if (!el.isConnected) { unhint(); return; }
     const at = spot(el);
@@ -108,7 +108,7 @@ function hint(el) {
     // What moves on takes its label away.
     const watch = () => { if (tipOn !== el) return; const now = spot(el); if (!el.isConnected || Math.abs(now.left - at.left) > 1 || Math.abs(now.top - at.top) > 1) unhint(); else requestAnimationFrame(watch); };
     requestAnimationFrame(watch);
-  }, warm ? 60 : el.matches('.card b') ? 400 : 250);
+  }, warm ? pace('go').duration : el.matches('.card b') ? 400 : 250);
 }
 document.addEventListener('pointerover', (event) => {
   if (event.pointerType === 'touch' || grab?.on) return;

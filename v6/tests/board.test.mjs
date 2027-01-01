@@ -648,9 +648,23 @@ test('the page names no movement twice, and calls nothing that is not there', as
   assert.deepEqual(names.filter((one, i) => names.indexOf(one) !== i), []);
   const script = whole.slice(whole.indexOf('<script>')).replace(/\/\/ .*|\/\*[\s\S]*?\*\//g, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
   const called = new Set([...script.matchAll(/(?<![.\w$'`-])([a-z]\w*)\(/g)].map((one) => one[1]));
-  const known = /^(if|for|while|switch|catch|return|typeof|await|async|function|super|calc|url|var|rgb|translate|translateX|translateY|scale|rotate|stop|go|on|take|get|set)$/;
+  const known = /^(if|for|while|switch|catch|return|typeof|await|async|function|super|calc|url|var|rgb|translate|translateX|translateY|scale|rotate|stop|go|on|is|take|get|set)$/;
   const missing = [...called].filter((name) => !known.test(name) && !(name in globalThis) && !/^(addEventListener|matchMedia|getSelection|getComputedStyle|requestAnimationFrame|cancelAnimationFrame)$/.test(name) && !new RegExp(`(?:function |const |let |[,(\\[{] *)${name}\\b(?! *\\()|function ${name}\\(|^ *${name}\\([^)]*\\) \\{`, 'm').test(script));
   assert.deepEqual(missing, []);
+});
+
+test('every movement has its own named time and curve, all in one place', async () => {
+  const { page } = await import('../lib/board.mjs');
+  const whole = page();
+  const root = whole.slice(whole.indexOf(':root{'), whole.indexOf('*{box-sizing'));
+  const named = new Map([...root.matchAll(/--(\w+):([\d.]+)s (?:ease|cubic-bezier|var\(--spring\))[^;]*;/g)].map((one) => [one[1], Number(one[2])]));
+  const script = whole.slice(whole.indexOf('<script>'));
+  const used = [...script.matchAll(/(?:pace\('|\}\], '|\{\}, ')(\w+)'/g)].map((one) => one[1]);
+  assert.ok(used.length > 15);
+  for (const name of used) assert.ok(named.has(name), name);
+  // An answer to the hand is quick, and what is small leaves quicker than it came.
+  assert.ok(named.get('point') <= 0.12 && named.get('go') < named.get('come') && named.get('unpane') < named.get('pane'));
+  assert.match(whole, /prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{transition:none!important/);
 });
 
 // Work folders, whoever made them and wherever they stand.

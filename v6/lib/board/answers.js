@@ -5,7 +5,6 @@
  * none. What `stop` gives back may be a promise that is kept once the last words are in. Without a door a message is copied, for them to paste; without `listen` there is no microphone.
  */
 let door = null;
-const MOST = 4000; // bytes that one message into the chat may have
 /**
  * What the person said of each card. Each part of it, the card itself, a picture or a spot on one, is a draft until its arrow is pressed.
  * Then it is `kept`, on a computer without a door `copied`, and at last `sent`. All of it outlives closing and reloading, and none ever
@@ -58,21 +57,10 @@ function blocks() {
     return { text: lines.join('\n'), units: unitsOf(card).filter(goes) };
   });
 }
-const size = (text) => new TextEncoder().encode(text).length;
-/** As one message, or as several where one would be too long: a new one begins with a card, and a longer card goes on in the next. */
-function letters() {
-  const now = S.iterations.find((one) => one.name === S.current)?.label ?? '';
-  const head = `Feedback from the Board: ${S.name}${/\d$/.test(now) ? `, ${now.toLowerCase()}` : ''}`;
-  const room = (door ? MOST : Infinity) - size(head) - 2;
-  const list = [];
-  for (const { text, units } of blocks()) {
-    const last = list.at(-1);
-    if (last && size(last.text) + 2 + size(text) <= room) { last.text += `\n\n${text}`; last.units.push(...units); continue; }
-    let part = ''; let fills = 0;
-    for (const letter of text) { const more = size(letter); if (fills + more > room) { list.push({ text: part, units: [] }); part = ''; fills = 0; } part += letter; fills += more; }
-    list.push({ text: part, units: [...units] });
-  }
-  return list.map((one) => ({ ...one, text: `${head}\n\n${one.text}` }));
+/** All of it as one message, however long: where Claude takes less at once, the door divides it. */
+function letter() {
+  const now = S.iterations.find((one) => one.name === S.current)?.label ?? ''; const list = blocks();
+  return { text: [`Feedback from the Board: ${S.name}${/\d$/.test(now) ? `, ${now.toLowerCase()}` : ''}`, ...list.map((one) => one.text)].join('\n\n'), units: list.flatMap((one) => one.units) };
 }
 let sending = false;
 const turn = (units, how) => { for (const unit of units) unit.how = how; store(); };
@@ -82,20 +70,16 @@ async function deliver() {
   if (sending || !asking().some((card) => unitsOf(card).some((unit) => filled(unit) && unit.how === 'kept'))) return;
   sending = true;
   try {
-    const list = letters();
-    if (!door) { await copy(list); return; }
-    for (const { text, units } of list) {
-      let yes = false;
-      try { yes = await door.send(text) === true; } catch { /* not sent */ }
-      if (!yes) { note('Your answers are saved here. They go along the next time you close this.', 9000); return; }
-      turn(units, 'sent');
-    }
+    const { text, units } = letter();
+    if (!door) { await copy(text, units); return; }
+    let yes = false;
+    try { yes = await door.send(text) === true; } catch { /* not sent */ }
+    if (yes) turn(units, 'sent'); else note('Your answers are saved here. They go along the next time you close this.', 9000);
   } finally { sending = false; }
 }
-async function copy(list) {
-  const units = list.flatMap((one) => one.units);
-  try { await navigator.clipboard.writeText(list.map((one) => one.text).join('\n\n')); } catch {
-    const again = make('button', 'Copy them'); again.type = 'button'; again.onclick = () => copy(list);
+async function copy(text, units) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const again = make('button', 'Copy them'); again.type = 'button'; again.onclick = () => copy(text, units);
     note('Your answers are saved here, but the browser did not let them be copied.', 60000, again);
     return;
   }

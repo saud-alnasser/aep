@@ -20,7 +20,12 @@ function note(text, ms = 6000, act = null) { clearTimeout(noteT); said = text ? 
 /** What has just happened, or else what one should know about what is shown. */
 function tell() {
   const [text, act] = said ?? [offline ? `Not live since ${clock(offline)}. Ask for the board again.` : S?.torn ? `${S.torn.file} can't be read. This is how it stood at ${clock(S.torn.at)}.` : S?.draft && shown()?.kind === 'now' ? 'A draft, not agreed yet.' : ''];
-  if ($('note').firstChild?.textContent !== text || $('note').children[0] !== (act ?? undefined)) $('note').replaceChildren(text, ...(act ? [act] : []));
+  const N = $('note'); const key = text + Boolean(act);
+  if (N.dataset.key === key && (N.act === act || !act)) return;
+  N.dataset.key = key; N.act = act; N.getAnimations().forEach((one) => one.cancel());
+  const put = () => N.replaceChildren(text, ...(act ? [act] : []));
+  if (text) { put(); go(N, [{ opacity: 0, transform: 'translateY(5px)' }, {}], 'swap'); return; }
+  const its = go(N, [{}, { opacity: 0 }], 'swap', { fill: 'forwards' }); if (its) its.onfinish = () => { put(); its.cancel(); }; else put();
 }
 function frame() {
   const version = shown();
@@ -28,12 +33,8 @@ function frame() {
   road(version);
   tryButton(version);
   const text = (!version ? '' : version.kind === 'none' || version.empty ? 'Nothing planned yet' : version.kind === 'next' ? many(version.cards.length, 'wish').replace('wishs', 'wishes') : version.kind === 'later' ? many(version.cards.length, 'idea') : waits(version) ? `${version.done} of ${version.all} done` : version.kind === 'was' && version.out ? `Version ${version.tag} is out` : version.kind === 'was' && /\d$/.test(version.label) ? `${version.label} is finished` : `${version.done} of ${version.all} done`);
-  const today = version?.today ? `${version.today} today` : '';
-  if ($('num').dataset.text !== text + today) {
-    $('num').dataset.text = text + today;
-    $('num').replaceChildren(make('b', text), ...(today ? [make('small', today)] : []));
-    if (!still.matches) $('num').firstChild.animate([{ transform: 'translateY(40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: 300, fill: 'backwards', easing: 'cubic-bezier(.3,1.6,.5,1)' });
-  }
+  const num = $('num'); if (!num.firstChild) num.append(make('b'), make('small'));
+  put(num.firstChild, text); put(num.lastChild, version?.today ? `${version.today} today` : '');
   threads();
   tell();
   if (listed) fill();
@@ -47,14 +48,15 @@ function threads() {
   const key = JSON.stringify([counts, lit]);
   if ($('thr').dataset.key === key) return;
   $('thr').dataset.key = key;
-  const was = document.activeElement?.dataset?.state;
-  $('thr').replaceChildren(...counts.map(([state, n]) => {
-    const its = make('button', '', `m-${state}`); its.type = 'button'; its.dataset.state = state;
+  // Each stays the button it is: the counts roll, and the others make room.
+  const T = $('thr');
+  arrange(T, counts.map(([state, n]) => {
+    let its = [...T.children].find((one) => one.dataset.state === state && lasts(one));
+    if (!its) { its = make('button', '', `m-${state}`); its.type = 'button'; its.dataset.state = state; its.append(sign(state), make('b', String(n)), ''); }
     its.setAttribute('aria-pressed', lit === state);
-    its.append(sign(state), make('b', String(n)), state === 'needs' && n > 1 ? 'need you' : SIGN[state][0]);
+    put(its.children[1], String(n), true); its.lastChild.data = state === 'needs' && n > 1 ? 'need you' : SIGN[state][0];
     return its;
   }));
-  if (was) $('thr').querySelector(`[data-state=${was}]`)?.focus({ preventScroll: true });
 }
 function light(state) {
   lit = state;
@@ -66,7 +68,7 @@ function light(state) {
   [...document.querySelectorAll('.col .card')].filter((el) => !el.classList.contains('dim')).forEach((el, i) => {
     const col = el.parentNode;
     if (!seen.has(col)) { seen.add(col); if (el.offsetTop < col.scrollTop || el.offsetTop + el.offsetHeight > col.scrollTop + col.clientHeight - 20) col.scrollTo({ top: el.offsetTop - 4, behavior: still.matches ? 'auto' : 'smooth' }); }
-    if (!still.matches) el.animate([{ transform: 'none' }, { transform: 'translateY(-4px) scale(1.015)' }, { transform: 'none' }], { duration: 420, delay: Math.min(i, 12) * 50, easing: 'ease-in-out' });
+    if (!still.matches) el.animate([{ transform: 'none' }, { transform: 'translateY(-4px) scale(1.015)' }, { transform: 'none' }], { ...pace('nod'), delay: Math.min(i, 8) * 16 });
   });
 }
 document.addEventListener('click', (event) => { const one = event.target.closest('#thr button'); if (one) light(lit === one.dataset.state ? '' : one.dataset.state); else if (lit && !event.target.closest('.card, #pane, #full')) light(''); });
@@ -78,21 +80,22 @@ $('key').append(...Object.entries(KIND).slice(0, 4).map(([kind, word]) => { cons
 function empty() {
   const none = Boolean(shown()?.empty);
   const fresh = S.iterations.length === 1;
-  $('none').hidden = !none; $('cols').classList.toggle('still', none);
-  if (!none) return;
-  $('none').firstChild.textContent = fresh ? 'What should this become?' : 'Nothing planned yet';
-  $('none').lastChild.textContent = fresh ? 'Tell Claude in the chat, as loosely as you like. The plan appears here by itself.' : 'Tell Claude in the chat what should come next. It lands here by itself.';
+  $('cols').classList.toggle('still', none);
+  if (!none) { conceal($('none')); return; }
+  reveal($('none'), { transform: 'translateY(5px)' }, 'pane');
+  put($('none').firstChild, fresh ? 'What should this become?' : 'Nothing planned yet');
+  put($('none').lastChild, fresh ? 'Tell Claude in the chat, as loosely as you like. The plan appears here by itself.' : 'Tell Claude in the chat what should come next. It lands here by itself.');
 }
 
 /** Opens a version: its cards come in from the side where it lies. */
 function show(name, way = 1) {
   see = name;
-  cards.clear(); LANES.forEach(({ col }) => col.replaceChildren());
+  clear(-22 * way);
   const version = shown();
   if (version) {
     for (const card of all(version)) { const one = cardOf(card); one.card = card; paint(one); }
     lay(all(version));
-    if (!still.matches) [...document.querySelectorAll('.col .card')].forEach((el, k) => el.animate([{ opacity: 0, transform: `translateX(${36 * way}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: Math.min(k, 12) * 35, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' }));
+    LANES.forEach(({ col }, i) => [...col.children].forEach((el, k) => go(el, [{ opacity: 0, transform: `translateX(${36 * way}px)` }, {}], 'pane', { delay: 50 + Math.min(i + k, 8) * 20, fill: 'backwards' })));
   }
   empty(); frame();
 }
@@ -111,7 +114,7 @@ function move(version, some) {
     paint(one, old && old.state !== card.state);
   }
   const here = list.map((card) => cards.get(card.id)?.card ?? card);
-  for (const [id, one] of cards) if (!list.some((card) => card.id === id)) { one.el.remove(); cards.delete(id); }
+  for (const [id, one] of cards) if (!list.some((card) => card.id === id)) { gone(one.el, { transform: 'scale(.94)' }); cards.delete(id); }
   for (const card of here) if (!cards.has(card.id)) { const one = cardOf(card); one.card = card; paint(one); }
   lay(here);
   glide(was, moved);
@@ -124,10 +127,10 @@ function take(next) {
   if (document.hidden && S) { waiting = next; return; }
   if (S && next.id !== S.id) {
     // Another project: nothing of this one goes along.
-    shut(); unhint(); unpane(false); if ($('full').open) $('full').close(); clearTimeout(noteT);
+    shut(); unhint(); unpane(false); if ($('full').open) closeFull(); clearTimeout(noteT);
     S = see = won = waiting = null; lit = open = ''; said = null; twin = null; offline = 0;
     keep = { cols: null, outs: null };
-    cards.clear(); LANES.forEach(({ col }) => col.replaceChildren());
+    clear();
   }
   const first = !S;
   const before = S?.current;
@@ -137,7 +140,7 @@ function take(next) {
   if (!S.iterations.some((one) => /^(next|later|none)$/.test(one.kind))) S = { ...S, current: S.current ?? 'later', iterations: [...S.iterations, { name: 'later', label: 'Next', kind: 'later', empty: true, cards: [], all: 0, done: 0, cant: 'Nothing planned yet' }] };
   if (first) recall();
   if (first) { try { keep = { ...keep, ...JSON.parse(localStorage.getItem(`board ${S.id}`)) }; } catch { /* nothing kept */ } }
-  document.querySelector('h1').textContent = S.name;
+  put(document.querySelector('h1'), S.name);
   const version = shown();
   const last = keep.cols;
   const cols = Object.fromEntries(S.iterations.flatMap((one) => one.cards).map((card) => [card.id, card.col]));
@@ -183,7 +186,7 @@ const T = make('a'); T.id = 'try'; T.tabIndex = 0;
 T.append(draw('<circle class="base" cx="22" cy="22" r="19"/><circle class="bar" cx="22" cy="22" r="19" pathLength="100"/><path class="play" d="M18 14.5v15l12-7.5z"/>', 44));
 function tryButton(version) {
   if (!version || version.kind === 'none' || (version.empty && S.iterations.length === 1)) { T.remove(); return; }
-  if (!T.isConnected) document.querySelector('header').prepend(T);
+  if (!T.isConnected) { document.querySelector('header').prepend(T); if (T.dataset.seen) come(T); T.dataset.seen = 1; }
   const can = version.tries;
   T.setAttribute('aria-disabled', !can && !version.how);
   if (web(can)) { out(T, can); T.removeAttribute('role'); } else { T.removeAttribute('href'); T.setAttribute('role', 'button'); }

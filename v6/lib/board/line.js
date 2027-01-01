@@ -1,19 +1,19 @@
 /** The iterations in a line: folded, one before, the one that is looked at, one after, folded. At either end the place stays, dotted, so that the middle never jumps. */
 function road(version) {
   const R = $('road');
-  const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag, one.cards.length]));
+  const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag]));
   const at = S.iterations.indexOf(version); const cur = S.iterations.findIndex((one) => one.name === S.current);
-  const place = `${at} ${open}`; const was = R.dataset.key === key && R.dataset.place !== place && !still.matches ? spots() : null;
+  const place = `${at} ${open}`; const was = R.dataset.key && R.dataset.project === String(S.id) && (R.dataset.key !== key || R.dataset.place !== place) && !still.matches ? spots() : null;
   const laidOut = R.dataset.open !== open;
-  Object.assign(R.dataset, { place, open });
+  if (R.dataset.project !== String(S.id)) go(R, [{ opacity: 0 }, {}], 'pane');
+  Object.assign(R.dataset, { place, open, project: S.id });
   if (R.dataset.key !== key) {
     R.dataset.key = key;
     const fold = (side) => { const its = make('div', '', `fold ${side}`); const press = make('button'); const pile = make('span', '', 'pile'); press.type = 'button'; press.dataset.fold = side; pile.append(make('i'), make('i'), make('i')); press.append(pile, make('span')); its.append(press); return its; };
     const gap = () => { const its = make('div', '', 'gap'); its.append(make('span', '', 'none')); return its; };
     R.replaceChildren(fold('l'), gap(), ...S.iterations.map((one) => {
       const its = make('button'); its.type = 'button'; its.dataset.name = one.name;
-      const segs = make('span', '', `segs${one.cards.length > 12 ? ' many' : ''}`);
-      segs.append(...one.cards.map(() => make('i')), ...(one.cards.length ? [] : [make('span', '', 'none')]));
+      const segs = make('span', '', 'segs');
       const [, before, last] = /^(.* )?(\S+)$/.exec(one.label) ?? [, '', one.label];
       const word = make('span', '', 'it'); word.append(make('em', before ?? ''), last);
       its.append(segs, ...(one.between ? [] : [word]), ...(one.tag ? [make('span', one.tag, 'tag')] : []));
@@ -33,56 +33,65 @@ function road(version) {
     if (tag) tag.className = `tag${one.out && !waits(one) ? ` out${won?.name === one.name ? ' settle' : ''}` : ''}`;
     // One piece for each line, in the colour of its card: the furthest first, the optional ones at the end.
     const list = [false, true].flatMap((may) => one.cards.filter((card) => Boolean(card.may) === may).map((card) => [card, i === cur || card.state === 'done' ? hue(card) : '']).sort((a, b) => HUES.indexOf(a[1]) - HUES.indexOf(b[1])));
-    if (list.length) [...its.firstChild.children].forEach((seg, k) => { const [card, tone] = list[k]; const name = `${card.may ? 'may ' : ''}${tone}`; if (seg.className !== name) seg.className = name; seg.card = i === at ? card : null; });
+    // A line more or less opens or closes its piece.
+    const segs = its.firstChild; const there = [...segs.querySelectorAll('i:not(.gone)')]; const fresh = !segs.childElementCount;
+    segs.classList.toggle('many', list.length > 12);
+    if (Boolean(segs.querySelector('.none')) !== !list.length) { if (list.length) segs.querySelector('.none').remove(); else segs.append(make('span', '', 'none')); }
+    while (there.length < list.length) { const seg = make('i'); there.push(seg); segs.append(seg); if (!fresh) go(seg, [{ flexGrow: 0.01, opacity: 0 }, {}], 'give'); }
+    for (const seg of there.splice(list.length)) { seg.classList.add('gone'); seg.card = null; const end = go(seg, [{}, { flexGrow: 0.01, opacity: 0 }], 'room', { fill: 'forwards' }); if (end) end.onfinish = () => seg.remove(); else seg.remove(); }
+    there.forEach((seg, k) => { const [card, tone] = list[k]; const name = `${card.may ? 'may ' : ''}${tone}`; if (seg.className !== name) seg.className = name; seg.card = i === at ? card : null; });
   });
   const [before, after] = R.querySelectorAll('.gap'); before.hidden = at > 0; after.hidden = at < S.iterations.length - 1;
   for (const press of R.querySelectorAll('[data-fold]')) {
     const left = press.dataset.fold === 'l'; const n = Math.max(0, left ? at - 1 : S.iterations.length - 2 - at); const laid = open === press.dataset.fold;
     press.parentNode.classList.toggle('no', !n); press.firstChild.classList.toggle('none', !n); press.parentNode.classList.toggle('hid', laid);
     press.parentNode.classList.toggle('live', !laid && (left ? cur < at - 1 : cur > at + 1));
-    press.lastChild.textContent = n ? `${n} ${left ? 'older' : 'later'}` : left ? '\u00a0' : 'Later';
+    put(press.lastChild, n ? `${n} ${left ? 'older' : 'later'}` : left ? '\u00a0' : 'Later');
     press.setAttribute('aria-expanded', laid); press.tabIndex = n && !laid ? 0 : -1;
   }
   // Laid out, it starts where one is.
   if (laidOut) R.scrollLeft = open === 'l' ? R.scrollWidth : 0;
   fade();
-  if (was) slide(was);
+  if (was) slide(was, laidOut ? 'lay' : 'road');
 }
 
 /** Every change of the line is one movement: each part glides from where it was to where it belongs, what folds slips into its pile, and
  * what unfolds comes out of it. Measured is only before all has changed and after. */
 let slides = [];
+const nameOf = (el) => el.firstElementChild?.dataset.name ?? (el.classList.contains('gap') ? `gap ${el.nextElementSibling ? 'l' : 'r'}` : el.classList[1]);
 function spots() {
   const R = $('road'); const edge = R.getBoundingClientRect(); const its = new Map();
-  for (const el of R.querySelectorAll(':scope>div')) { const { left, right, width } = el.getBoundingClientRect(); if (width > 4) its.set(el, { x: left, w: width, main: el.classList.contains('main'), far: right < edge.left - 40 || left > edge.right + 40 }); }
+  R.querySelectorAll(':scope>div').forEach((el, i) => { const { left, right, width } = el.getBoundingClientRect(); if (width > 4) its.set(nameOf(el), { el, i, tag: el.querySelector('.tag')?.getBoundingClientRect().left - left, x: left, w: width, main: el.classList.contains('main'), far: right < edge.left - 40 || left > edge.right + 40 }); });
   return its;
 }
-function slide(was) {
+function slide(was, name) {
   const R = $('road'); const edge = R.getBoundingClientRect();
   slides.forEach((one) => one.cancel()); slides = []; R.querySelectorAll('.ghost').forEach((one) => one.remove());
-  const now = spots(); const [left, right, main] = ['.l', '.r', '.main'].map((name) => R.querySelector(name)); const list = [...R.children];
-  const go = (el, frames, more) => { const its = el.animate(frames, { duration: 680, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards', ...more }); slides.push(its); return its; };
+  const now = spots(); const main = [...now.keys()].find((one) => now.get(one).main);
+  const move = (el, frames, pace = name, more = { fill: 'backwards' }) => { const its = go(el, frames, pace, more); slides.push(its); return its; };
   const from = (x) => ({ transform: `translateX(${x}px)` }); const home = { transform: 'none' };
-  const by = was.has(main) && now.has(main) ? was.get(main).x - now.get(main).x : 0;
-  for (const [el, to] of now) {
-    const old = was.get(el);
+  const by = was.has(main) ? was.get(main).x - now.get(main).x : 0;
+  for (const [id, to] of now) {
+    const { el } = to; const old = was.get(id);
     if (old && !(old.far && to.far)) {
-      if (Math.abs(old.x - to.x) > 0.5) go(el, [from(old.x - to.x), home]);
+      if (Math.abs(old.x - to.x) > 0.5) move(el, [from(old.x - to.x), home]);
       const bar = el.querySelector('.segs, .pile, .none');
-      if (bar && Math.abs(old.w - to.w) > 1) go(bar, [{ transform: `scaleX(${old.w / to.w})`, transformOrigin: '0 50%' }, { ...home, transformOrigin: '0 50%' }]);
-      if (to.main && !old.main) go(el.querySelector('.it') ?? el, [{ opacity: 0 }, { opacity: 1 }]);
+      if (bar && Math.abs(old.w - to.w) > 1) move(bar, [{ transform: `scaleX(${old.w / to.w})`, transformOrigin: '0 50%' }, { ...home, transformOrigin: '0 50%' }]);
+      if (Math.abs(old.tag - to.tag) > 1) move(el.querySelector('.tag'), [from(old.tag - to.tag), home]);
+      if (to.main && !old.main) move(el.querySelector('.it') ?? el, [{ opacity: 0 }, { opacity: 1 }]);
     } else if (!old && !to.far) {
-      const pile = open === 'l' ? left : open === 'r' ? right : null; const x = was.has(pile) ? was.get(pile).x - to.x : by;
-      go(el, [{ ...from(Math.max(-edge.width, Math.min(edge.width, x))), opacity: 0 }, { opacity: 1, offset: 0.6 }, { ...home, opacity: 1 }]);
+      const x = was.has(open) ? was.get(open).x - to.x : by;
+      move(el, [{ ...from(Math.max(-edge.width, Math.min(edge.width, x))), opacity: 0 }, { opacity: 1, offset: 0.6 }, { ...home, opacity: 1 }]);
     }
   }
-  for (const [el, old] of was) {
-    if (now.has(el) || old.far || !el.firstElementChild) continue;
+  for (const [id, old] of was) {
+    const { el } = old;
+    if (now.has(id) || old.far || !el.firstElementChild) continue;
     const ghost = make('span', '', 'ghost'); const copy = el.firstElementChild.cloneNode(true);
-    const first = list.indexOf(el) < list.indexOf(main); const to = first ? now.get(left)?.x ?? edge.left : now.get(right)?.x ?? edge.right;
+    const to = old.i < (now.get(main)?.i ?? 0) ? now.get('l')?.x ?? edge.left : now.get('r')?.x ?? edge.right;
     ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true; copy.removeAttribute('data-name'); copy.removeAttribute('data-fold');
     ghost.style.left = `${old.x - edge.left + R.scrollLeft}px`; ghost.style.width = `${old.w}px`; ghost.append(copy); R.append(ghost);
-    go(ghost, [{ ...home, opacity: 1 }, { ...from(to - old.x), opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' }).onfinish = () => ghost.remove();
+    move(ghost, [{ ...home, opacity: 1 }, { ...from(to - old.x), opacity: 0 }], 'fold', { fill: 'forwards' }).onfinish = () => ghost.remove();
   }
 }
 

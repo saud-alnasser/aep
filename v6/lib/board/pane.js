@@ -28,7 +28,7 @@ const VIEW = {
     list.append(...card.files.map(({ name }, i) => {
       const film = FILM.test(name); const its = make('button', '', `shot${film ? ' film' : ''}`); its.type = 'button'; its.dataset.shot = i; its.setAttribute('aria-label', `Open ${names[i]}`);
       const one = make(film ? 'video' : 'img');
-      if (film) { one.muted = true; one.preload = 'metadata'; one.dataset.src = where(card, i); inView.observe(one); } else { one.loading = 'lazy'; one.alt = ''; one.src = where(card, i); }
+      if (film) { one.muted = true; one.preload = 'metadata'; one.dataset.src = where(card, i); inView.observe(one); } else { one.loading = 'lazy'; one.alt = ''; one.src = where(card, i); one.onload = () => come(one, {}, 'swap'); }
       const word = line('span', names[i]); if (card.files.length > 1) hints(word, name, false);
       its.append(one, ...(film ? [draw('<path class="full" d="M9 6.5v11l9-5.5z"/>')] : /\.gif$/i.test(name) ? [make('em', 'GIF')] : []), word);
       return its;
@@ -38,7 +38,7 @@ const VIEW = {
   doc: (card) => card.files.flatMap(({ name }, i) => {
     if (/\.pdf$/i.test(name)) return [out(make('a', name), where(card, i))];
     const text = make('pre'); text.dir = 'auto';
-    fetch(where(card, i)).then((its) => (its.ok ? its.text() : GONE), () => GONE).then((its) => { text.textContent = its; });
+    fetch(where(card, i)).then((its) => (its.ok ? its.text() : GONE), () => GONE).then((its) => { text.textContent = its; come(text, {}, 'swap'); });
     return [...(card.files.length > 1 ? [make('h3', name)] : []), text];
   }),
   app: (card) => {
@@ -48,7 +48,7 @@ const VIEW = {
     const its = make('p', 'Opening…', 'why');
     fetch(at).then(({ ok, status }) => {
       if (!its.isConnected) return;
-      if (ok) { const one = make('iframe'); one.title = card.title; one.src = at; its.replaceWith(one); } else if (status === 409 && url) { its.textContent = 'This one opens only in a window of its own.'; its.after(out(make('a', 'Open it'), url)); } else its.textContent = GONE;
+      if (ok) { const one = make('iframe'); one.title = card.title; one.src = at; its.replaceWith(one); come(one, {}, 'pane'); } else if (status === 409 && url) { its.textContent = 'This one opens only in a window of its own.'; its.after(out(make('a', 'Open it'), url)); } else its.textContent = GONE;
     }, () => { its.textContent = GONE; });
     return [its];
   },
@@ -56,28 +56,33 @@ const VIEW = {
 const HINT = { ask: 'Or say it in your own words', pic: 'Say something, or press a picture', doc: 'What do you think?', app: 'What do you think?' };
 const remember = (id) => { try { if (id) sessionStorage.setItem(`pane ${S.id}`, id); else sessionStorage.removeItem(`pane ${S.id}`); } catch { /* a browser that keeps nothing */ } };
 /** Shows what a card wants looked at, or puts it away where it stands there already. */
-function pane(card, go = false) {
+function pane(card, on = false) {
   unhint(); shut();
   const was = current();
-  if (was?.id === card.id) { if (!go) unpane(); return; }
+  if (was?.id === card.id) { if (!on) unpane(); return; }
   // Another card ends the talk. Its last words still go to the one they were said of.
   hear?.stop();
-  const turns = Boolean(paned);
-  paned = { id: card.id };
+  // The next one comes from the side where its dot stands.
+  const P = $('pane'); const list = asking(); const way = paned && (list.indexOf(card) < paned.n ? -1 : 1); const tall = paned && P.offsetHeight;
+  if (way) gone(P.querySelector('.body:not(.ghost)'), { transform: `translateX(${-14 * way}px)` }, 'off');
+  paned = { id: card.id, top: way ? paned.top : undefined };
   fillPane(card);
-  const P = $('pane'); P.classList.remove('shut', 'turn'); P.inert = false;
-  if (turns) { void P.offsetWidth; P.classList.add('turn'); }
+  P.classList.remove('shut'); P.inert = false;
+  if (way) go(P.querySelector('.body:not(.ghost)'), [{ opacity: 0, transform: `translateX(${18 * way}px)` }, {}], 'turn', { delay: 60, fill: 'backwards' });
+  if (tall && tall !== P.offsetHeight) go(P, [{ height: `${tall}px` }, { height: `${P.offsetHeight}px` }], 'turn');
   $('heard').textContent = `${card.title}: ${card.wants ?? card.asks?.[0]?.text ?? ''}`;
   for (const one of cards.values()) one.el.classList.toggle('shown', one.card.id === card.id);
   remember(card.id);
-  if (go && typing()) P.querySelector('textarea').focus({ preventScroll: true });
+  if (on && typing()) P.querySelector('textarea').focus({ preventScroll: true });
 }
 function unpane(forget = true) {
   if (!paned) return;
   deliver();
   const back = $('pane').contains(document.activeElement) && cards.get(paned.id)?.el.querySelector('.start');
   paned = null;
-  $('pane').className = 'float shut'; $('pane').inert = true; $('pane').replaceChildren();
+  const P = $('pane'); P.classList.add('shut'); P.inert = true;
+  // It keeps what it shows until it is out of sight.
+  setTimeout(() => { if (!paned) { P.replaceChildren(); P.classList.remove('big'); } }, still.matches ? 0 : pace('unpane').duration);
   for (const one of cards.values()) one.el.classList.remove('shown');
   if (forget) remember(null);
   if (back) back.focus({ preventScroll: true });
@@ -88,48 +93,64 @@ function fillPane(card) {
   const key = JSON.stringify([card.title, card.look, card.wants, card.asks, card.files, card.tries, card.cant, Boolean(door?.listen)]);
   const top = JSON.stringify([card.title, card.tries, list.map((one) => [one.id, one.title])]);
   // How many wait may change beside a thing that is being looked at: that one stays as it is.
-  if (paned.top !== top) { const its = paneBar(card, list); if (paned.top) P.querySelector('.bar-top').replaceWith(its); else P.replaceChildren(its); paned.top = top; }
+  if (paned.top !== top) { if (!paned.top) P.replaceChildren(); paneBar(card, list, P); paned.top = top; }
   if (paned.key !== key) {
-    paned.key = key;
+    const other = Boolean(paned.key); paned.key = key;
     const words = P.querySelector('textarea') === document.activeElement;
     const body = make('div', '', 'body');
     if (card.wants) body.append(question(big(card.wants)));
     body.append(...VIEW[card.look](card));
     const say = box(HINT[card.look], saidOf(card)?.text ?? '', (text) => change(sayOf(card), (its) => { its.text = text; }), onward);
-    P.replaceChildren(P.querySelector('.bar-top'), body, say);
-    say.ready();
+    const was = P.querySelector(':scope>.say')?.getBoundingClientRect().height;
+    P.querySelectorAll(':scope>:is(.body:not(.ghost),.say)').forEach((its) => its.remove()); P.querySelector('.bar-top').after(body, say);
+    if (other) come(body, {}, 'swap');
+    say.ready(was);
     if (words) say.querySelector('textarea').focus({ preventScroll: true });
     P.setAttribute('aria-label', card.title);
   }
   count();
 }
+/** The way to a window of its own. */
+function aside(card) {
+  const its = card.look === 'app' && !card.cant && web(card.tries) && out(make('a', '', 'icon'), card.tries);
+  if (its) { its.setAttribute('aria-label', 'Open in a window of its own'); its.append(draw('<path d="M13 5h6v6M19 5l-8 8M11 6H6v12h12v-5"/>')); }
+  return its;
+}
 /** A dot for each thing that waits, blue once it is answered; where they are too many for that, how many. */
-function paneBar(card, list) {
+function paneBar(card, list, P) {
+  const old = P.querySelector('.bar-top'); const ids = JSON.stringify(list.map((one) => [one.id, one.title])); const away = aside(card);
+  // The same things wait: it stays, and only what it says of this one changes.
+  if (old?.dataset.ids === ids) {
+    put(old.firstChild, card.title); const row = old.querySelector('.row'); const was = old.querySelector('a');
+    if (list.length > 9) put(row, `${paned.n + 1} of ${list.length}`); else [...row?.children ?? []].forEach((its, i) => its.setAttribute('aria-current', i === paned.n));
+    if (away && !was) { old.querySelector('[data-do=big]').before(away); come(away); } else if (away) was.href = away.href; else gone(was);
+    return;
+  }
   const row = make('span', list.length > 9 ? `${paned.n + 1} of ${list.length}` : '', 'row');
   if (list.length <= 9) row.append(...list.map((one, i) => { const its = make('button'); its.type = 'button'; its.dataset.at = i; its.setAttribute('aria-label', one.title); its.setAttribute('aria-current', i === paned.n); hints(its, one.title, false); its.append(make('span', '', 'dot')); return its; }));
   const several = list.length > 1;
-  const away = card.look === 'app' && !card.cant && web(card.tries) && out(make('a', '', 'icon'), card.tries);
-  if (away) { away.setAttribute('aria-label', 'Open in a window of its own'); away.append(draw('<path d="M13 5h6v6M19 5l-8 8M11 6H6v12h12v-5"/>')); }
   const its = bar(card.title, ...(several ? [button('Previous', ARROW[0], '-1'), row, button('Next', ARROW[1], '1')] : []), away, button($('pane').classList.contains('big') ? 'Smaller' : 'Larger', '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', 'big'));
   // Who stands on a button of it stays on it.
   const held = document.activeElement?.closest('#pane .bar-top') && document.activeElement.dataset.do;
   if (held) requestAnimationFrame(() => its.querySelector(`[data-do="${held}"]`)?.focus({ preventScroll: true }));
-  return its;
+  its.dataset.ids = ids;
+  if (old) { old.replaceWith(its); come(row, {}, 'swap'); } else P.prepend(its);
 }
 /** What is answered shows its dot, and the arrow stands there as long as there is an answer. */
 function count() {
   const card = current(); const whole = $('full').open;
-  const go = $(whole ? 'full' : 'pane').querySelector('.send'); const list = asking(); const its = card && saidOf(card);
+  const arrow = $(whole ? 'full' : 'pane').querySelector('.send'); const list = asking(); const its = card && saidOf(card);
   if (!card) return;
   const units = whole ? [inFull()?.unit] : unitsOf(card);
-  if (go) go.hidden = !units.some(filled);
+  // While somebody talks it is there already, pale, and waits for the first word.
+  if (arrow) { const none = !units.some(filled); arrow.hidden = none && !arrow.closest('.say.live'); arrow.classList.toggle('idle', none); }
   $('pane').querySelectorAll('.row .dot').forEach((dot, i) => dot.classList.toggle('has', Boolean(list[i] && answered(list[i]))));
-  $('pane').querySelectorAll('.shot').forEach((el, i) => { const shot = its?.shots[card.files[i]?.name]; const has = Boolean(shot && [shot, ...shot.pins].some(settled)); const dot = el.querySelector('.dot'); if (has && !dot) el.append(make('span', '', 'dot has')); else if (!has) dot?.remove(); });
+  $('pane').querySelectorAll('.body:not(.ghost) .shot').forEach((el, i) => { const shot = its?.shots[card.files[i]?.name]; const has = Boolean(shot && [shot, ...shot.pins].some(settled)); dotted(el, has); });
 }
 /** Saves what was said and goes on to the next thing that waits. After the last one all of it is on its way. */
 async function onward() {
   const card = current();
-  if (hear) { await hear.stop(); if (!card || current()?.id !== card.id) return; }
+  if (hear) { await hear.stop(); await seen(); if (!card || current()?.id !== card.id) return; }
   const list = asking(); const rest = unsaid();
   if (!card) return;
   save(card);
@@ -141,7 +162,7 @@ function pick(q, i) {
   if (!card?.asks?.[q]?.options[i]) return false;
   const its = sayOf(card);
   change(its, () => { if (its.picks[q] === i) delete its.picks[q]; else its.picks[q] = i; });
-  $('pane').querySelectorAll(`.opt[data-q="${q}"]`).forEach((one, k) => one.setAttribute('aria-pressed', its.picks[q] === k));
+  $('pane').querySelectorAll(`.body:not(.ghost) .opt[data-q="${q}"]`).forEach((one, k) => one.setAttribute('aria-pressed', its.picks[q] === k));
   const whole = card.asks.every((one, k) => !one.options.length || its.picks[k] !== undefined);
   if (whole) { save(card); setTimeout(() => { if (current()?.id === card.id && saidOf(card)?.picks[q] === i) onward(); }, unsaid().length ? 420 : 900); } else mark();
   return true;

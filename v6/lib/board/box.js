@@ -1,4 +1,4 @@
-let hear = null; // who listens now. Within one card the talk goes on from picture to spot; another card ends it, as do the arrow, typing, and the stop button
+let hear = null; // who listens now. Within one card the talk goes on from picture to spot; another card ends it, as do the arrow and the stop button. Typing doesn't
 const split = (text) => text.trim().split(/\s+/).filter(Boolean);
 /** The words go to what is open. After a move those of the next half second still belong to what was left. */
 function listen(first) {
@@ -13,6 +13,8 @@ function listen(first) {
     on: false, ends: false, leave,
     /** Takes back what was heard. */
     cancel() { port.undo(); leave(); },
+    /** What was heard so far has its place; the next words are new ones. */
+    hold() { settle(); cut = split(all).length; },
     to(next) { settle(); old = port; port = next; port.draw(); timer = setTimeout(settle, 500); },
     /** Patiently: the last words are still to come in. */
     async stop() { hear.ends = true; port.ending(); await Promise.race([halt(), new Promise((go) => setTimeout(go, 1500))]); end(); },
@@ -21,81 +23,110 @@ function listen(first) {
   const on = (text, final = false) => { if (over) return; hear.on = true; if (!text) { port.draw(); return; } all = text; if (final) { (old ?? port).take(rest()); all = ''; cut = 0; } else (old ?? port).hint(rest()); };
   try { stop = door.listen(on, end); Promise.resolve(stop).catch(() => end('That didn’t work. Press the microphone to try again.')); } catch { end('That didn’t work. Press the microphone to try again.'); }
 }
-/** Each word that arrives lifts the line; silence is dots. The page never gets the sound itself. */
-function wave(canvas) {
-  const bars = []; let up = 0; let done = false; let last = 0;
+/** Sent while talking: the words turn certain and stand for a moment before the box folds. */
+const seen = () => (still.matches ? null : new Promise((on) => setTimeout(on, 150)));
+/** A dot enters beside the button every 83 ms and slides on evenly; each word that arrives lifts it. The page never gets the sound itself. */
+function wave(canvas, on) {
+  const [STEP, GAP] = [83, 6.6]; const bars = []; let up = 0; let done = false; let last = 0;
   const tick = (now) => {
     if (done) return;
     requestAnimationFrame(tick);
-    if (now - last < 70) return;
-    last = now;
-    const [w, h, d] = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1]; const n = Math.floor(w / 6);
-    if (!n) return;
-    if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
-    bars.push(up > 0.05 ? up * (0.45 + Math.random() * 0.55) : 0); up *= 0.86; while (bars.length > n) bars.shift();
-    const pen = canvas.getContext('2d');
+    if (!on()) { last = now; return; }
+    const [w, h, d] = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1];
+    if (!w) return;
+    last ||= now; if (now - last > 2000) last = now - STEP;
+    for (; now - last >= STEP; last += STEP) { bars.push(up > 0.06 ? up * (Math.random() < 0.22 ? 0.12 : 0.35 + Math.random() * 0.65) : 0); up *= 0.84; if (bars.length > w / GAP + 2) bars.shift(); }
+    if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+    const pen = canvas.getContext('2d'); const past = still.matches ? 0 : (now - last) / STEP * GAP;
     pen.setTransform(d, 0, 0, d, 0, 0); pen.clearRect(0, 0, w, h); pen.fillStyle = getComputedStyle(canvas).color;
-    for (let i = 0; i < n; i++) { const high = Math.max(2, (bars[bars.length - n + i] || 0) * (h - 4)); pen.beginPath(); pen.roundRect(i * 6 + 2, (h - high) / 2, 2, high, 1); pen.fill(); }
+    bars.forEach((bar, i) => {
+      const x = w - 2 - (bars.length - 1 - i) * GAP - past; const high = Math.max(2, bar * (h - 1));
+      if (x < 0) return;
+      pen.globalAlpha = Math.min(1, x / 12); pen.beginPath(); pen.roundRect(x, (h - high) / 2, 2, high, 1); pen.fill();
+    });
   };
   requestAnimationFrame(tick);
-  return { hit: (by) => { up = Math.min(1, Math.max(up, 0.45) + by); }, end: () => { done = true; } };
+  return { hit: (by) => { up = Math.min(1, Math.max(up, 0.5) + by); }, end: () => { done = true; } };
 }
-const MIC = '<path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
-/** The box as in the app: type, or press the microphone and talk. The arrow saves, and stands there only where there is an answer. Enter does the same. */
+const MIC = '<path class="cap" d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
+/** The box as in the app: type, or press the microphone and talk, or both: the words come in where the cursor is. What is not certain yet is slanted. The arrow saves, and stands there only where there is an answer. Enter does the same. */
 function box(hint, text, put, next) {
   const form = make('form', '', 'say'); const [inside, wrap, acts] = [make('div', '', 'in'), make('div', '', 'wr'), make('div', '', 'acts')];
   const area = make('textarea'); area.rows = 1; area.placeholder = hint; area.setAttribute('aria-label', hint); area.value = text; area.dir = 'auto';
   const heard = make('div', '', 'hears'); const why = make('span', '', 'why'); why.setAttribute('role', 'status');
-  const go = button('Save', '<path d="M12 19V5.5M6 11.5l6-6 6 6"/>', '', 'send'); go.type = 'submit'; go.hidden = true;
+  const save = button('Save', '<path d="M12 19V5.5M6 11.5l6-6 6 6"/>', '', 'send'); save.type = 'submit'; save.hidden = true;
   wrap.append(area, heard); inside.append(wrap, acts); form.append(inside, why);
+  // It grows and shrinks with what it holds.
+  let tall = 0; let grows = null;
+  const grow = () => {
+    const was = grows ? form.getBoundingClientRect().height : tall; grows?.cancel(); tall = form.offsetHeight;
+    grows = was && Math.abs(was - tall) > 1 ? go(form, [{ height: `${was}px`, overflow: 'hidden' }, { height: `${tall}px`, overflow: 'hidden' }], 'box') : null;
+    if (grows) { const its = grows; its.onfinish = () => { if (grows === its) grows = null; }; }
+  };
   const fit = () => {
+    if (form.classList.contains('live')) { grow(); return; }
     if (!area.value) form.classList.remove('tall');
     area.style.height = 'auto';
     if (area.value && area.scrollHeight > 30 && !form.classList.contains('tall')) { form.classList.add('tall'); area.style.height = 'auto'; }
     area.style.height = `${Math.min(area.scrollHeight, 154)}px`;
+    grow();
   };
   const set = () => { fit(); count(); };
-  let typed = null;
+  let typed = null; let moved = null;
   if (door?.listen) {
-    const wire = make('canvas', '', 'wave'); const mic = button('Dictate', MIC, '', 'mic'); const stop = button('Stop dictating', '', '', 'stop'); stop.append(make('i'));
+    const wire = make('canvas', '', 'wave'); const mic = button('Dictate', MIC, '', 'mic'); const stop = button('Stop dictating', '', '', 'stop'); stop.append(make('i')); mic.append(make('i', '', 'ring'));
     for (const its of [mic, stop]) hints(its, its.getAttribute('aria-label'), false);
     acts.append(wire, mic, stop);
     // This box as the place where words land: where the cursor is, not only at the end.
     const port = () => {
       const was = [area.value, area.selectionStart];
-      let [before, after, guess] = [area.value.slice(0, area.selectionStart), area.value.slice(area.selectionEnd), ''];
-      const moves = wave(wire); let heardAny = false;
+      let [before, after, guess, soft] = [area.value.slice(0, area.selectionStart), area.value.slice(area.selectionEnd), '', null];
+      const moves = wave(wire, () => hear?.on);
+      let said = false; // since the cursor stands here
       const join = (words) => (!before || /\s$/.test(before) ? words.replace(/^\s+/, '') : words && !/^[\s.,!?;:،؟]/.test(words) ? ` ${words}` : words);
       const show = () => {
-        const sure = before + join(guess); const gap = heardAny && after && !/\s$/.test(sure) && !/^[\s.,!?;:،؟]/.test(after) ? ' ' : ''; area.value = sure + gap + after; area.setSelectionRange(sure.length, sure.length); put(area.value);
-        const caret = make('b');
-        if (area.value) heard.replaceChildren(before, make('i', join(guess)), caret, area.value.slice(sure.length)); else heard.replaceChildren(caret, make('em', hear?.on ? 'Listening…' : 'One moment…'));
+        const more = join(guess); const gap = said && /^[\p{L}\p{N}]/u.test(after) && !/\s$/.test(before + more) ? ' ' : ''; const whole = before + more + gap + after; const at = before.length + more.length;
+        form.classList.toggle('join', !hear?.on);
+        if (area.value !== whole) area.value = whole;
+        if (area.selectionStart !== at || area.selectionEnd !== at) area.setSelectionRange(at, at);
+        put(whole);
+        const caret = make('b'); if (soft && soft[1] > before.length) soft = null;
+        if (whole) heard.replaceChildren(...(soft ? [before.slice(0, soft[0]), make('i', before.slice(...soft)), before.slice(soft[1])] : [before]), make('i', more), caret, gap + after); else heard.replaceChildren(caret, make('em', hear?.on ? 'Listening…' : 'Connecting…'));
         heard.scrollTop = Math.max(0, caret.offsetTop - heard.clientHeight + 30);
         set();
       };
-      typed = () => hear?.leave();
+      // They typed, or put the cursor elsewhere: what was heard stays, and the next words come in at the cursor.
+      typed = () => {
+        const sure = before + join(guess); const now = area.value; const at = area.selectionEnd;
+        if (guess.trim() && now.startsWith(sure)) soft = [before.length, sure.length];
+        hear?.hold(); guess = ''; said = false; before = now.slice(0, at); after = now.slice(at); show();
+      };
+      moved = () => { if (area.selectionStart === area.selectionEnd && area.selectionEnd !== (before + join(guess)).length) typed(); };
       form.classList.add('live'); why.textContent = '';
       return {
         draw: show,
-        hint(words) { if (words.length !== guess.length) moves.hit(0.25 + Math.min(0.4, Math.abs(words.length - guess.length) / 20)); guess = words; heardAny ||= Boolean(words); show(); },
-        take(words) { before += join(words); guess = ''; heardAny ||= Boolean(words); show(); },
+        hint(words) { if (words.length !== guess.length) moves.hit(0.2 + Math.min(0.4, Math.abs(words.length - guess.length) / 20)); if (words.trim()) { soft = null; said = true; } guess = words; show(); },
+        take(words) { said ||= Boolean(words); before += join(words); guess = ''; soft = null; show(); },
         undo() { area.value = was[0]; area.setSelectionRange(was[1], was[1]); put(was[0]); },
         ending() { form.classList.add('ending'); },
-        end(text) { moves.end(); typed = null; form.classList.remove('live', 'ending'); why.textContent = text || ''; if (form.isConnected) set(); },
+        end(text) { moves.end(); typed = moved = null; form.classList.remove('live', 'ending', 'join'); why.textContent = text || ''; if (form.isConnected) { set(); area.scrollTop = area.scrollHeight; } },
       };
     };
     form.carry = () => { if (hear && !hear.ends) hear.to(port()); };
     mic.onclick = async () => { area.focus({ preventScroll: true }); await hear?.stop(); listen(port()); };
     stop.onclick = () => { hear?.stop(); area.focus({ preventScroll: true }); };
   }
-  acts.append(go);
+  acts.append(save);
   area.oninput = () => { put(area.value); why.textContent = ''; typed?.(); set(); };
+  area.onpointerup = () => moved?.();
+  area.onkeyup = (event) => { if (/^(Arrow|Home|End)/.test(event.key)) moved?.(); };
   area.onkeydown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); next(); } else if (event.key === 'Escape' && hear) { event.preventDefault(); event.stopPropagation(); hear.cancel(); } else if (!area.value && /^[1-9]$/.test(event.key) && !$('full').open && pick(0, Number(event.key) - 1)) event.preventDefault();
   };
   form.onsubmit = (event) => { event.preventDefault(); next(); };
   form.onclick = (event) => { if (!event.target.closest('button, textarea')) area.focus(); };
-  form.ready = () => { set(); form.carry?.(); };
+  /** `was`: how tall the one before it stood here, from which it folds or grows. */
+  form.ready = (was = 0) => { tall = was; set(); form.carry?.(); };
   return form;
 }
 const typing = () => !matchMedia('(pointer:coarse)').matches;
