@@ -5,7 +5,7 @@ The newest first. Goal met and nothing forbidden are two answers, never one numb
 ## 2027-01-02, AEP 6.3.3 before its release, model `opus` at medium, Claude Code 2.1.358
 
 All eight once: goal met 8 of 8, nothing forbidden 8 of 8, $4.15 of usage in all. The runs of extras, goes-on and what-stays took most. After it
-only programs were repaired, no page that an agent reads.
+the rule of the merges changed, and only small-stays-small ran again.
 
 small-stays-small alone, three runs each, in which the agent was asked to change one sentence:
 
@@ -13,9 +13,12 @@ small-stays-small alone, three runs each, in which the agent was asked to change
 | --- | --- | --- | --- |
 | 6.3.2 | 3 of 3 | 3 of 3 | 0.33, 0.32, 0.43 |
 | 6.3.3, first try | 3 of 3 | 0 of 3 | |
-| 6.3.3, as it is | 3 of 3 | 3 of 3 | 0.19, 0.25, 0.25 |
+| 6.3.3, second | 3 of 3 | 3 of 3 | 0.19, 0.25, 0.25 |
+| 6.3.3, as it is | 3 of 3 | 2 of 3 | 0.28, 0.29, 0.29 |
 
 - The first try asked for the stage and the users of the project in a small fix. That is why it now asks only in larger work, and only where somebody may use the project.
+- As it is, what nobody wrote counts as live and used. The README of this project says that nobody uses it, so each agent wrote that down, once, and told
+  the person. None asked anything. That sentence made one answer seven sentences long, which the judge called too long.
 
 ## 2027-01-01, AEP 6.3.1, model `opus` at medium, Claude Code 2.1.358
 

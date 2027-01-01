@@ -127,7 +127,9 @@ test('what nobody wrote down counts as live and used, and only an empty project 
   // Main's lines count, not what a branch says of itself.
   const sly = shop('- stage: production\n- users: two shops\n', TAGS); sly.git('switch', '-qc', 'sly'); sly.put({ '.aep/project.md': '- stage: pre-alpha\n- users: none\n' }); sly.git('commit', '-qam', 'so');
   assert.equal(answers(sly), 'goes in, asks, asks');
-  for (const [users, want] of [['no users yet', 'goes in, goes in, goes in'], ['just me', 'goes in, goes in, goes in'], ['my sister', 'goes in, goes in, asks']]) assert.equal(answers(shop(`- stage: beta\n- users: ${users}\n`)), want, users);
+  const more = shop('- stage: production\n- users: two shops\n', workflow(MAIN, DEPLOY)); more.git('switch', '-qc', 'more'); more.put({ '.aep/project.md': '- stage: production\n- users: two shops\n- release: own step\n- auto-merge: high\n' });
+  assert.equal(answers(more), 'asks, asks, asks'); more.git('commit', '-qam', 'so'); assert.equal(answers(more), 'asks, asks, asks');
+  for (const [users, want] of [['no users yet', 'goes in, goes in, goes in'], ['just me', 'goes in, goes in, goes in'], ...['my sister', 'me and a few testers', 'only me and two shops', 'nobody but two testers'].map((one) => [one, 'goes in, goes in, asks']), ['only the person, since 2027-01-02', 'goes in, goes in, goes in']]) assert.equal(answers(shop(`- stage: beta\n- users: ${users}\n`)), want, users);
   for (const release of ['a tag', 'by hand']) assert.equal(answers(shop(`- stage: production\n- users: two shops\n- release: ${release}\n`)), 'goes in, asks, asks', release);
   // One of the two is known.
   assert.equal(answers(shop('- stage: pre-alpha\n')), 'goes in, goes in, asks');
