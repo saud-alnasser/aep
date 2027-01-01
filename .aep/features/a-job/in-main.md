@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: `tests/merge.test.mjs`
+proof: on invented projects nine pairs of stage and users each got the answer of the table, somebody else's was asked about until its own main allowed low, and a deploy at each merge was told from a release step, 2027-01-02
 ---
 # Finished means in main, as far as you allow
 

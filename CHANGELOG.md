@@ -37,9 +37,15 @@ Repairs, and two things asked for: fewer questions, and no work that nobody sees
 - GitHub gives no answer: it is asked again, and then that is said. Before, it could be called a failed check.
 - Build output that was set aside under `held/theirs-…` can be cleared.
 
+**Proof**
+
+- **A proof says what came out, and when,** no longer which test. "Two tills sold the last loaf at once, the second was told it is gone, 2027-01-03" can be doubted
+  and seen again. Tests stay and run as before; an agent searches for the fitting one. Whoever changes a feature checks it again and writes the day anew.
+- "Not shown: …" names what nobody has checked, and counts as not known. So does a proof that says "none", or names a test that its file no longer holds. Before, both counted as shown.
+- Pages that only name a test stand as they are until their feature is worked on. Before a merge AEP names those that were changed and not proved anew.
+
 **Else**
 
-- A proof that says "none", or names a test that its file no longer holds, counts as not known. Before, both counted as shown.
 - The folder `v6/` is gone. AEP 6.3.0 and older looked there for news and hear of no new release any more: in the folder AEP was put in
   from, `git pull`, then `node setup.mjs`.
 - The tests keep their files in one temporary folder and clear it.

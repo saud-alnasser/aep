@@ -6,17 +6,25 @@ The person: a proof that only points at a test file limits the agent, and it goe
 
 - serves: none
 - release: 6.3.3
-- needs you: the plan for the forms of feature, job and iteration, which comes in the project's chat first
 - The counter of proofs no longer takes "none", nor a test name that its file doesn't hold, as known.
 
 ## limits
 
-- The forms stay as they are until the person has seen the plan. 6.3.3 isn't merged before this is in.
-- What stands in projects already is still read.
+- No new field but "Not shown". The texts stay as short as they are.
+- What stands in projects already is still valid, and is rewritten when its feature is next worked on, never all at once.
 
 ## proof
 
-- A test for each of the two faults, seen failing. The forms: as the plan says.
+- A test for each of the two faults, seen failing. An invented project in the old form and one in the new are counted right.
+- An agent that gets only the forms writes a good feature, job and iteration.
+
+## decisions
+
+- 2027-01-02, the person: no longer exact test files. The plan was shown in the project's chat.
+- An old page can't be told from a new one that only names a test, without another field. So what counts is the change: a page or a line that this branch
+  wrote or touched is named before the merge, and one from before stands.
+- Tests don't carry a feature's name: in a trial elsewhere agents found the right ones in nine of nine runs without. That shop had 15 tests, so nothing is
+  known of a project too large to read whole.
 
 ## done
 
@@ -24,4 +32,4 @@ The person: a proof that only points at a test file limits the agent, and it goe
 
 ## next
 
-- The forms, once the plan is there.
+- This project's own pages that 6.3.3 changed: each proof from what is really seen. An agent that gets only the forms.

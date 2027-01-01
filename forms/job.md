@@ -21,7 +21,7 @@ replaces one, and one that is left out says who decided it.>
 
 ## proof
 
-<the whole, used once as they would; then what shows each line above, and who looks. One check may
+<set before the work: the whole, used once as they would; then what will show each line above, and who looks. One check may
 show several>
 
 ## decisions
@@ -34,7 +34,7 @@ changed, or out with who decided it. Anything else was forgotten: put it back, o
 
 ## done
 
-- <what stands, and where>
+- <what stands, and what really came out for each line of the goal; what wasn't checked, by name>
 
 ## next
 

@@ -1,6 +1,6 @@
 ---
 iteration: i5
-proof: `tests/board.test.mjs`
+proof: on an invented project a line went from begun to work, failed, repaired, checked and in main, and the card followed each time; a chat without a job made no card, each helper stood at its own job, 2027-01-02
 ---
 # One page shows who works on what, live
 

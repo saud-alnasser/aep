@@ -8,14 +8,15 @@
 ## must
 
 - [ ] **<what somebody can do, in a few words: "A guest books a table">**: <what that means for them, in a plain sentence, and how well where it matters: "They pick a day and a time, without an account, in under a minute">
-- [x] **<one that is in main>**: <its sentence>. Shown: `<the test>`, <or what was tried, where and when>
+- [x] **<one that is in main>**: <its sentence>. Shown: <what was run or tried, what came out, and the day>
 - [ ] **<one the person didn't name>**: <…>. Added: <why it belongs>
 - [ ] **<one that alters something accepted>**: <…>. Changes: <the feature>, was <so>, is <so>
 - [ ] **<one that takes something out>**: <…>. Changes: <the feature>, taken out, because <…>
-- [x] **<one that worked and no longer does>**: <…>. Shown: `<the test>`. Broken: <date, what happens>
+- [x] **<one that worked and no longer does>**: <…>. Shown: <…>. Broken: <date, what happens>
 
 <One line is one thing a person would notice, never a layer or a task. They are in the order in which they
-come. The person reads the words in bold, and the sentence when they point at them. A ticked line without "Shown", or whose test is gone, counts as not known.>
+come. The person reads the words in bold, and the sentence when they point at them. "Shown" says what came out for each thing the line promises. What nobody has checked stands
+behind it, "Not shown: …". A ticked line with that, or without "Shown", counts as not known.>
 
 ## may
 

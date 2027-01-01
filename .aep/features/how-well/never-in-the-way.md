@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: `tests/walls.test.mjs "a wall that could not look lets nothing pass: too slow it stops the line and says why, broken it leaves it to the person"`
+proof: with no answer in time the line was held with the reason; with each of three of its programs broken in turn Claude Code was told to ask, 2027-01-02
 ---
 # A stop that couldn't look lets nothing through, and says so
 

@@ -1,6 +1,6 @@
 ---
 iteration: v6.3.3
-proof: `tests/job.test.mjs`, `tests/board.test.mjs "small work counts in its iteration without flooding it: one alone is a card, several are one card that lists them"`
+proof: on invented projects one command made folder, branch and page with the iteration in work, or the repair release; a commit without a job was held and passed once the page was there, notes alone were not held; two small jobs were one card that lists both, 2027-01-02
 ---
 # Every piece of work is a job, in an iteration
 

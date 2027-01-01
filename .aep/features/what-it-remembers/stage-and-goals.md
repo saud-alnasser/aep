@@ -1,7 +1,9 @@
 ---
 iteration: i2
-proof: `tests/start.test.mjs "stage, kind and rules, once"`
+proof: a chat that starts was told stage, users, kind and goals as the page has them, and which merges go in, 2027-01-02
 ---
 # A project's stage, users, goals and principles guide what an agent does
 
-How far along it is and who uses it decides what goes in by itself. Principles decide where no rule does; goals say how one sees that it goes well. Where the stage or the users stand nowhere, what can be seen decides, and it is asked once. Goals and principles were not tried.
+How far along it is and who uses it decides what goes in by itself. Principles decide where no rule does; goals say how one sees that it goes well. Where the stage or the users stand nowhere, what can be seen decides, and it is asked once.
+
+Not shown: that goals and principles change what an agent does

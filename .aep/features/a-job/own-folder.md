@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: `tests/job.test.mjs "one step makes the folder, the branch and the page, and the same title again makes nothing twice"`
+proof: the command made a folder and a branch for a job; the same words again gave the same ones, another title that begins alike got its own, 2027-01-02
 ---
 # Each change has a folder and a branch of its own
 

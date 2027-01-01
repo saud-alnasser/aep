@@ -120,7 +120,7 @@ test('a feature that would be lost without a word is named with the check, and s
   assert.match(said, /"The day closes once" was done, and now no line and no page/);
   assert.match(said, /features\/discount\.md is deleted, and no line of finish\.md says "Changes: A discount by hand"/);
   assert.match(said, /"A guest pays" has lost its proof: test\/pay\.mjs is gone/);
-  at.put({ '.aep/finish.md': rest.replace('## may', '- [x] The price stands. Shown: tried. Changes: A discount by hand, taken out, because it was given away\n\n## may'), '.aep/features/closes.md': page('Selling', 'The day closes once', { iteration: 'i2', proof: 'tried' }), 'test/pay.mjs': '' });
+  at.put({ '.aep/finish.md': rest.replace('## may', '- [x] The price stands. Shown: tried in the shop, 2027-01-04. Changes: A discount by hand, taken out, because it was given away\n\n## may'), '.aep/features/closes.md': page('Selling', 'The day closes once', { iteration: 'i2', proof: 'tried twice, it closed once, 2027-01-04' }), 'test/pay.mjs': '' });
   assert.doesNotMatch(check(), /before it goes in/);
   at.git('switch', '-q', 'main');
   assert.equal(at.wall('git merge close'), null);
@@ -150,6 +150,22 @@ test('a proof that says there is none, or names a test its file doesn\'t hold, s
   assert.equal(of('`test/pay.mjs "three tills"`'), 'the test "three tills" in test/pay.mjs is gone');
   assert.match(of('`test/pay.mjs "both tills"`, `test/pay.mjs "a refund"`'), /"a refund"/);
   assert.match(of('`test_pay.py::test_card`'), /"test_card"/);
+});
+
+test('a proof that is written or touched says what came out and when; an older one that names a test stands', () => {
+  const old = '---\niteration: i1\nproof: `test/pay.mjs "both tills"`\n---\n# A guest pays\n\nAt either till.\n';
+  const at = make({ files: { '.aep/finish.md': PAGE, '.aep/features/pay.md': old, '.aep/features/rest.md': old.replace('A guest pays', 'A guest rests'), 'test/pay.mjs': "test('both tills', x);", '.aep/project.md': '- check: node -e 0\n' } });
+  assert.match(far(at).out, /Accepted before: 2 features\./, 'pages of the old form are known as they are');
+  at.git('switch', '-qc', 'job');
+  const said = (page, more = {}) => { at.put({ '.aep/features/pay.md': page, ...more }); return far(at).out; };
+  assert.match(said(old.replace('At either till.', 'At each of three tills.')), /Before it goes in:\n- "A guest pays": its proof only names a file/);
+  const proved = old.replace('At either till.', 'At each of three tills.').replace(/proof: .*/, 'proof: two sales at once at two tills came out as 2 and 4 in the app, 2027-01-04');
+  assert.doesNotMatch(said(proved), /Before it goes in|features, \d not known/);
+  assert.match(said(proved.replace(', 2027-01-04', '')), /"A guest pays": its proof has no day/);
+  assert.match(said(`${proved}\nNot shown: three tills at once\n`), /1 not known[\s\S]*A guest pays \(not shown: three tills at once\)/);
+  at.put({ '.aep/features/pay.md': proved }); at.git('add', '-A'); at.git('commit', '-qm', 'pay'); at.git('switch', '-q', 'main'); at.git('merge', '-q', 'job'); at.git('switch', '-qc', 'next');
+  assert.match(said(proved.replace('three tills', 'four tills')), /it says something else now, and its proof is from before/);
+  assert.match(said(proved, { '.aep/finish.md': PAGE.replace('## may', '- [x] A bell rings. Shown: `test/pay.mjs`\n\n## may') }), /"A bell rings": its proof only names a file/);
 });
 
 test('a list from before is named, and doesn\'t go without a word', () => {

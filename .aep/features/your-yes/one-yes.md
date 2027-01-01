@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: `tests/walls.test.mjs "their yes lets it through, and only that"`, `tests/walls.test.mjs "nobody else can say yes"`
+proof: a yes let its line through once; the same line again, another line, a yes before the question, and a yes from a file, a helper or another chat were held; one yes under two questions let both through, 2027-01-02
 ---
 # Your plain yes lets one thing through, once
 

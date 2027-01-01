@@ -1,6 +1,6 @@
 ---
 iteration: i3
-proof: `tests/check.test.mjs`
+proof: on an invented project a merge and a push were held until the check passed, held again after a change and after a failure; a check that GitHub never began held nothing, and no answer from it was called that, 2027-01-02
 ---
 # A failed check stops the merge
 

@@ -13,7 +13,7 @@ nothing is taken apart. Nothing is posted, closed or labelled there.
 
 1. **What it does:** `.aep/features/`, a page for each feature, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.
-   An early `.aep/features.md`, or its like, becomes pages line by line, each with its proof; its iterations go to `iterations.md`.
+   An early `.aep/features.md`, or its like, becomes pages line by line, each with its proof as the form says; its iterations go to `iterations.md`.
    Pages of 6.3.0 that lie flat with a line `area:` move into a folder of that name, and the line goes.
    Each one is checked and gets a clear end: it works, and has its proof; or it doesn't, or only half, and is a line in
    `finish.md` that says what is missing. Helpers can each take an area.

@@ -77,7 +77,8 @@ What came in without a word `second-reader` names as `unsaid:`. Before the merge
 
 ## Done is done, and is changed on purpose
 
-What was accepted is a promise; its code isn't. Its tests hold it.
+What was accepted is a promise; its code isn't. Its tests hold it. Whoever changes a feature reads its page again, checks it again, and writes
+its proof anew: what came out, and the day.
 
 - You touch it and it behaves the same: free, its old tests as they were.
 - A new line has to change it: the line says `Changes: <feature>, was …, is …`, and they agree to it with
