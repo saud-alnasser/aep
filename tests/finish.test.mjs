@@ -94,15 +94,16 @@ test('a feature lies in the folder of its area, and one that moves is not lost',
   const at = make({ files: { '.aep/features/help.md': bare('Somebody gets help'), '.aep/features/selling/pay.md': bare('A guest pays'), '.aep/features/selling/old.md': page('Money', 'A discount', { proof: 'tried' }), '.aep/features/how-well/fast.md': bare('A sale takes ten seconds'), '.aep/features/selling/deep/no.md': bare('Too deep'), '.aep/project.md': '- check: node -e 0\n' } });
   assert.match(far(at).out, /3 features \(other 1, selling 2\)/, 'the folder counts, not a line that says otherwise');
   const list = (...area) => at.run('lib/finish.mjs', {}, [at.root, '--features', ...area]).out.trim().split('\n').map((one) => /features\/(.*)$/.exec(one)[1]);
-  assert.deepEqual(list('how', 'well'), ['how-well/fast.md: A sale takes ten seconds (How well)']);
+  for (const name of [['how', 'well'], ['how-well']]) assert.deepEqual(list(...name), ['how-well/fast.md: A sale takes ten seconds (How well)']);
+  assert.match(at.run('lib/finish.mjs', {}, [at.root, '--features', 'sales']).out, /No feature stands in "sales"\. Its areas: other, selling/);
   assert.equal(list().length, 4);
   at.git('switch', '-qc', 'move');
   const check = () => { at.git('add', '-A'); at.git('commit', '-qm', 'more'); return at.run('lib/check.mjs', {}, [at.root]).out; };
   fs.mkdirSync(path.join(at.root, '.aep/features/الدفع'));
   fs.renameSync(path.join(at.root, '.aep/features/selling/pay.md'), path.join(at.root, '.aep/features/الدفع/pay.md'));
-  at.put({ '.aep/features/الدفع/pay.md': bare('A guest pays by card') });
   assert.doesNotMatch(check(), /before it goes in|is deleted/);
-  fs.rmSync(path.join(at.root, '.aep/features/الدفع/pay.md'));
+  // Another page of that name is another feature.
+  at.put({ '.aep/features/الدفع/pay.md': bare('Something else') });
   assert.match(check(), /features\/selling\/pay\.md is deleted, and no line of finish\.md says "Changes: A guest pays"/);
 });
 
