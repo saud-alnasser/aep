@@ -32,6 +32,19 @@ The person isn't asked again for what they answered, and clearing `scratch`, `wo
   chat can't know it and a move has many forms. An original goes to `held/theirs-…`. A folder under a bare number, as 6.2.0 named
   them, is looked into before it goes.
 
+- 2027-01-01: work that leaves a work folder unsaved goes under `held/work-…`, so that a later chat looks before it clears.
+- 2027-01-01, known and left: folders in `held` that an older AEP named `<date>-<what>` carry no mark, and a move inside a script isn't seen.
+
+## done
+
+- The reported steps, run on both versions: 6.2.0 asks at the folder in `held`, again after the answer, and at "Yes, you may. Don't ask me
+  again." elsewhere. 6.2.1 asks at none of them. Wishes, notes and `~/.aep` itself are asked about in both.
+- 6.2.0 let an original be moved into `held` and deleted there in one line; 6.2.1 holds the move.
+- One old test expects something else: deleting a work folder's unsaved list. Was: the person is asked. Is: the agent saves it and asks
+  nobody. The person's words: "scratch, worktress, held these are managed by the agent".
+- The second reader looked three times. Each finding is repaired and has its line in `v6/tests/places.test.mjs`; the repairs of the last
+  two were seen by the tests alone.
+
 ## next
 
-- Build, prove, then the merge, which is the release: it waits for the person's yes.
+- The merge, which is the release: it waits for the person's yes.

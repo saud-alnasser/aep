@@ -59,16 +59,18 @@ export function movesIn(one, powershell) {
   }
   to ??= name === 'robocopy' ? named.splice(1).at(0) : named.pop();
   if (!to) return null;
-  if (renames && named[0]) to = path.join(path.dirname(posix(named[0])), to);
+  const given = (one.fed ?? one.from ?? []).slice(1).filter((word) => !/^-/.test(word)).map((word) => path.resolve(one.cwd, posix(word)));
+  if (renames && !named.length) named.push(...given); // `Get-Item x | Rename-Item -NewName y`
+  if (renames && named[0]) { const its = path.resolve(one.cwd, posix(named[0])); to = path.join(place(path.dirname(its)) ? path.dirname(its) : place(its) ? its : path.dirname(its), to); }
   // Of a target such as `$X/.aep/held/$(date)-x` the words that stand there say enough.
   const text = posix(to).replace(/\\/g, '/');
   const sign = UNREAD.test(text) && /(?:^|\/)(?:\.aep\/(?:scratch|worktrees|held)|held)(?:\/(.*))?$/.exec(text);
   const into = sign ? path.join(home(), 'held', sign[1] || 'x') : path.resolve(one.cwd, text);
   if ((!sign && UNREAD.test(text)) || !place(into) || isTheirs(into)) return null;
   const all = [...from, ...named.filter((word) => !(run > 0 && word === '{}'))].map(posix);
-  const given = (one.fed ?? one.from ?? []).slice(1).filter((word) => !/^-/.test(word)).map((word) => path.resolve(one.cwd, posix(word)));
-  // Who works inside one of the places moves its own things about there.
-  const inner = place(path.join(one.cwd, 'x')) || (given.length && given.every(place));
+  // What stays in the place where it is, or where the command stands, comes in from nowhere.
+  const here = place(into);
+  const inner = place(path.join(one.cwd, 'x')) === here || (given.length > 0 && given.every((file) => place(file) === here));
   return { into, from: all.filter((word) => !UNREAD.test(word)).flatMap((word) => expand(one.cwd, word, { hidden: powershell })), unread: !inner && (all.some((word) => UNREAD.test(word)) || (fed && !named.length)) };
 }
 

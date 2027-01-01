@@ -80,11 +80,13 @@ test('an original comes in as a copy, or under a name that every later chat know
   first(at, back, `mv private/thesis.pdf ${H}/`, `mv private/thesis.pdf ${H}/x/other.bin`, `mv private ${H}/p`, `mv private/* ${H}`, `mv private/{thesis,b}.pdf ${H}/`, `mv -t ${H} private/thesis.pdf`, `mv -t${H} private/thesis.pdf`, `mv --target-directory=${H} private/thesis.pdf`, `d=${H}; mv private/thesis.pdf "$d"`, `for f in private/*.pdf; do mv "$f" ${H}/; done`, `cd private && mv thesis.pdf ${H}/`, `bash -c "mv private/thesis.pdf ${H}/"`, `mkdir -p ${H}/n && mv private/thesis.pdf ${H}/n && rm -rf ${H}/n`,
     `find private -name "*.pdf" -exec mv {} ${H}/ \\;`, `rsync -a --remove-source-files private/ ${H}/p/`, 'mv private/thesis.pdf .aep/scratch/', 'mv docs/new.md .aep/worktrees/job/docs/', `mv ~/.aep/notes ${H}/`,
     'mv private/thesis.pdf "$HOME/.aep/held/x/"', 'mv private/thesis.pdf ${HOME}/.aep/held/x/', 'mv private/thesis.pdf "$AEP_HOME/held/x/"', 'd=$(date +%Y%m%d)-x; mkdir -p ~/.aep/held/$d && mv private/thesis.pdf ~/.aep/held/$d/', 'mv private/thesis.pdf ~/.aep/held/$(date +%Y%m%d)-x/');
-  first(at, /can't be read here[\s\S]*Write out what it moves/, `ls private/*.pdf | xargs -I{} mv {} ${H}/`, `ls private/*.pdf | xargs mv -t ${H}`, `mv "$(ls private/thesis.pdf)" ${H}/`, `cat list | while read f; do mv "$f" ${H}/; done`);
+  first(at, /can't be read here[\s\S]*Write out what it moves/, `ls private/*.pdf | xargs -I{} mv {} ${H}/`, `ls private/*.pdf | xargs mv -t ${H}`, `mv "$(ls private/thesis.pdf)" ${H}/`, `cat list | while read f; do mv "$f" ${H}/; done`,
+    `cd .aep/worktrees/job && ls ../../../private/*.pdf | xargs -I{} mv {} ${H}/`, `cd .aep/worktrees/job && mv "$(ls ../../../private/thesis.pdf)" ${H}/`, `cd .aep/worktrees/job && git ls-files -o | xargs -I{} mv {} ${H}/`, `ls .aep/worktrees/job/*.mjs | xargs -I{} mv {} ${H}/`);
   for (const line of [`Move-Item -LiteralPath private/thesis.pdf -Destination ${H}`, `$d="${H}"; Move-Item private/thesis.pdf $d`, `$d = "${H}"; Move-Item -Path private/thesis.pdf -Destination $d`, `Get-ChildItem private | Move-Item -Destination ${H}`, `robocopy private ${H}/p /E /MOVE`, 'Move-Item private/thesis.pdf "$env:USERPROFILE/.aep/held/$(Get-Date -Format yyyyMMdd)-x/"']) assert.match(shell(at, line) ?? `passed: ${line}`, /Ask nobody/);
   // A copy, what is an agent's own, what Git has, and what goes elsewhere.
   passes(at, `cp private/thesis.pdf ${H}/copy.pdf`, `mv dist ${H}/dist`, `mv .aep/scratch/a.txt ${H}/`, `mv .aep/worktrees/job ${H}/job`, `mv ${H}/x .aep/scratch/x`, `mv docs/a.md ${H}/`, 'mv private/thesis.pdf docs/', `find .aep/scratch -name "*.txt" -exec mv {} ${H}/ \\;`, 'mv private/thesis.pdf ~/.aep/held/theirs-$(date +%Y%m%d)/', 'mv private/thesis.pdf "$SOMEWHERE/docs/"', 'mv "$TMPDIR/p.png" .aep/scratch/', 'ls .aep/scratch/*.txt | xargs -I{} mv {} .aep/scratch/p/', 'cd .aep/worktrees/job && ls src/*.mjs | xargs -I{} mv {} lib/', 'cd .aep/worktrees/job && git ls-files src | while read f; do mv "$f" lib/; done', 'cd .aep/worktrees/job && mv src/total.mjs src/sum.mjs', 'mv private/thesis.pdf private/c.pdf');
   assert.equal(shell(at, 'Rename-Item private/thesis.pdf c.pdf'), null);
+  assert.equal(shell(at, 'Get-Item private/thesis.pdf | Rename-Item -NewName c.pdf'), null);
 });
 
 test('what was set aside from elsewhere is no agent\'s to clear, in a later chat either', () => {
@@ -98,7 +100,7 @@ test('what was set aside from elsewhere is no agent\'s to clear, in a later chat
   const H = at.held;
   first(at, /original from elsewhere[\s\S]*Move it back/, `rm -rf ${H}/${name}`, `rm ${H}/${name}/thesis.pdf`, `rm -rf ${H}`, `rm -rf ${H}/*`, `find ${H} -name "*.pdf" -delete`, `echo > ${H}/${name}/thesis.pdf`);
   first(at, /would move/, `mv ${H}/${name} ${H}/mine`, `mv ${H}/${name}/thesis.pdf .aep/scratch/`, `mv ${H} .aep/scratch/all`);
-  for (const line of [`Rename-Item ${H}/${name} mine`, `Rename-Item -Path ${H}/${name} -NewName mine`, `ren ${H}/${name} mine; Remove-Item -Recurse ${H}/mine`]) assert.match(shell(at, line) ?? `passed: ${line}`, /would move[\s\S]*Ask nobody/);
+  for (const line of [`Rename-Item ${H}/${name} mine`, `Rename-Item -Path ${H}/${name} -NewName mine`, `Get-Item ${H}/${name} | Rename-Item -NewName mine`, `Get-ChildItem ${H} | Rename-Item -NewName mine`, `ren ${H}/${name} mine; Remove-Item -Recurse ${H}/mine`]) assert.match(shell(at, line) ?? `passed: ${line}`, /would move[\s\S]*Ask nobody/);
   at.home({ 'held/other/a.txt': 'x' });
   passes(at, `rm -rf ${H}/other`, `mv private/b.pdf ${H}/${name}/`);
   at.chat.ran(`mv ${H}/${name}/thesis.pdf private/`);
