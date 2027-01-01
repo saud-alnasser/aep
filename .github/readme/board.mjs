@@ -14,7 +14,7 @@ fs.mkdirSync(path.join(its, 'shop/.aep'), { recursive: true });
 execFileSync('git', ['-C', path.join(its, 'shop'), 'init', '-q']);
 
 const c = (id, title, col, state, more = {}) => ({ id, title, col, state, say: '', ...more });
-const old = (n, k, tag) => ({ name: `i${n}`, label: `Iteration ${n}`, kind: 'was', tag, out: true, all: k, done: k, cards: Array.from({ length: k }, (_, i) => c(`o${n}${i}`, `Piece ${n}.${i + 1}`, 3, 'done')) });
+const old = (n, k, tag, stage) => ({ name: `i${n}`, label: `Iteration ${n}`, kind: 'was', tag, stage, out: true, all: k, done: k, cards: Array.from({ length: k }, (_, i) => c(`o${n}${i}`, `Piece ${n}.${i + 1}`, 3, 'done')) });
 const now = Date.now();
 const cards = [
   c('a', 'Cancel an order', 0, 'next'), c('b', 'A note for allergies', 0, 'next', { may: true }), c('c', 'Open on holidays', 0, 'next'),
@@ -24,7 +24,7 @@ const cards = [
   c('g', "Mail when it's ready", 2, 'check', { say: 'Tests are running', thread: 'works', now: 1, crew: [{kind:'check'}], jobs: 1, over: 0, pr: 44 }),
   c('h', 'See all breads', 3, 'done', { jobs: 2, over: 2, worked: 3 }), c('i', 'Order for a day', 3, 'done', { jobs: 1, over: 1, added: true, worked: 1 }),
 ];
-const state = { id: 'x', name: 'Bakery shop', stage: 'beta', draft: false, torn: null, current: 'i4', computer: 'PC', today: 1, loose: [c('thread z', 'Draw the new sign', 1, 'work', { loose: true, say: 'Two drafts', thread: 'works', now: 1, crew: [{kind:'build'}] })], iterations: [old(1, 4, '1.0.0'), old(2, 3, '1.1.0'), old(3, 5, '2.0.0'), { name: 'i4', label: 'Iteration 4', kind: 'now', tag: '2.1.0', cards, all: 8, done: 2 }, { name: 'next', label: 'Iteration 5', kind: 'next', all: 2, done: 0, cards: [c('n1', 'A weekly order', 0, 'next'), c('n2', 'Bags to choose', 0, 'next')] }, { name: 'later', label: 'Later', kind: 'later', all: 3, done: 0, cards: [c('l1', 'A second branch', 0, 'next'), c('l2', 'Gift cards', 0, 'next'), c('l3', 'An app', 0, 'next')] }] };
+const state = { id: 'x', name: 'Bakery shop', draft: false, torn: null, current: 'i4', computer: 'PC', today: 1, loose: [c('thread z', 'Draw the new sign', 1, 'work', { loose: true, say: 'Two drafts', thread: 'works', now: 1, crew: [{kind:'build'}] })], iterations: [old(1, 4, '1.0.0', 'alpha'), old(2, 3, '1.1.0', 'alpha'), old(3, 5, '2.0.0', 'beta'), { name: 'i4', label: 'Iteration 4', kind: 'now', tag: '2.1.0', stage: 'beta', cards, all: 8, done: 2 }, { name: 'next', label: 'Iteration 5', kind: 'next', all: 2, done: 0, cards: [c('n1', 'A weekly order', 0, 'next'), c('n2', 'Bags to choose', 0, 'next')] }, { name: 'later', label: 'Later', kind: 'later', all: 3, done: 0, cards: [c('l1', 'A second branch', 0, 'next'), c('l2', 'Gift cards', 0, 'next'), c('l3', 'An app', 0, 'next')] }] };
 
 const board = spawn(process.execPath, [path.join(here, '../../board.mjs'), path.join(its, 'shop'), '--here'], { env: { ...process.env, AEP_TEST_ROOT: its, AEP_HOME: path.join(its, 'aep') } });
 const url = await new Promise((done) => board.stdout.on('data', (text) => { const at = /http:\S+/.exec(text); if (at) done(at[0]); }));

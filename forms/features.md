@@ -19,7 +19,7 @@ now brings stands in `finish.md` until it is accepted; then each line becomes a 
 
 The accepted iterations have one page, `.aep/iterations.md`, a line each:
 
-- i<n>, accepted <date>, out as <1.3.0, or not out yet>: <what it gave, in a line; what was left out>. Opens: <where this very version can still be opened: its own address, its download, a build kept in the project. It can't: leave this out>.
+- i<n>, accepted <date>, out as <1.3.0, alpha: the stage it came out in, where one is known; or not out yet>: <what it gave, in a line; what was left out>. Opens: <where this very version can still be opened: its own address, its download, a build kept in the project. It can't: leave this out>.
 
 How the features are held against the product, before an iteration closes or when they are first written:
 

@@ -40,6 +40,7 @@ function shop({ files, merged = true } = {}) {
 test('a merged one: nothing found, and Git\'s own command is the next step', () => {
   const at = shop();
   installed(at.folder, { 'left/index.js': 'x', '.bin/left': 'x', '@ana/right/package.json': '{}', '.vite/deps/a.js': 'x' });
+  at.env.AEP_LOOK_MS = '1'; // somebody starts this one, so Git may take its time
   const next = path.join(at.root, '.aep/worktrees/next');
   at.git('worktree', 'add', '-q', '-b', 'next', next);
   fs.mkdirSync(path.join(at.root, '.aep/worktrees/old'));

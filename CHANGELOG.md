@@ -2,9 +2,12 @@
 
 ## 6.3.2
 
-- **The board shows how far along the project is,** as a badge beside its name: pre-alpha, alpha, beta or production, as `stage:` in
-  `.aep/project.md` says. Point at it, or hold it, for what that means. Where nothing is written it says "No stage yet".
+- **The board shows the stage of the version you look at,** as a badge beside the project's name: pre-alpha, alpha, beta or production. Green
+  once that version is out, dashed before. Point at it, or hold it, for what that means. A version that is out has the stage its line in
+  `iterations.md` names, `out as 1.3.0, alpha`; the one in work that of `becomes: 1.3.0, beta`, or else `stage:` in `project.md`. Older files
+  work as they are: an old version without a stage shows none.
 - A longer label on the board no longer breaks into two lines in a box that has room for one.
+- Clearing work folders no longer gives up where Git needs more than ten seconds.
 
 ## 6.3.1
 
