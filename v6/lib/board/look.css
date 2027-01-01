@@ -54,7 +54,7 @@ h1,.one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* shared parts: what several places use is changed here once */
 /* a button that is only a sign */
 .icon{--size:28px;display:grid;place-items:center;flex:none;width:var(--size);height:var(--size);border-radius:calc(var(--size)/4);color:var(--mut);transition:background var(--point),transform var(--point)}
-.icon:hover{background:var(--veil);color:var(--ink)}
+@media(hover:hover){.icon:hover{background:var(--veil);color:var(--ink)}}
 .icon svg{width:calc(var(--size)*.57);height:calc(var(--size)*.57)}
 /* something answered */
 .dot{width:8px;height:8px;border-radius:50%;background:var(--said);box-shadow:0 0 0 2px var(--on,var(--card))}
@@ -80,7 +80,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 #try .base{stroke:var(--line)}
 #try .bar{stroke:var(--done);stroke-dasharray:100;transform:rotate(-90deg);transform-origin:22px 22px;transition:stroke-dashoffset 1s .5s var(--spring)}
 #try .play{fill:currentColor;stroke-width:1.5;transition:opacity var(--tint)}
-#try:not([aria-disabled=true]):hover{background:var(--edge);color:var(--ink)}
+@media(hover:hover){#try:not([aria-disabled=true]):hover{background:var(--edge);color:var(--ink)}}
 #try[aria-disabled=true]{cursor:default}
 #try[aria-disabled=true] .play{opacity:.35}
 #try:focus-visible{outline-offset:3px;border-radius:50%}
@@ -88,12 +88,14 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 /* how many threads stand how; a press lights up their cards */
 #thr{margin-inline-start:auto;flex:none;min-height:40px;display:flex;gap:2px;max-width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 #thr button{display:flex;gap:5px;align-items:center;min-height:40px;padding:0 9px;border-radius:8px;color:var(--mut);white-space:nowrap;transition:background var(--point),color var(--point),box-shadow var(--point),transform var(--point)}
-#thr button:hover{background:var(--edge)}
+@media(hover:hover){#thr button:hover{background:var(--edge)}}
 #thr [aria-pressed=true]{background:var(--lane);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+#thr em{white-space:nowrap}
 #thr b{display:inline-block;font-weight:500;color:var(--ink)}
 #thr{position:relative}
 @media(max-width:820px){.head{flex-wrap:wrap}#thr{width:calc(100% + 18px);max-width:none;margin:-4px -9px -10px;flex-wrap:wrap}}
-@media(max-width:560px){#thr{margin-inline:-7px;width:calc(100% + 14px);gap:0;font-size:13px}#thr button{padding:0 7px;gap:4px}}
+/* a phone has one line for them: the word stays with what needs you and with what is pressed, the others are their sign and number */
+@media(max-width:560px){#thr{flex-wrap:nowrap;margin-inline:-7px;width:calc(100% + 14px);gap:0;font-size:13px}#thr button{padding:0 8px;gap:4px}#thr:has(>:nth-child(4)) button:not(.m-needs,[aria-pressed=true]) em{display:none}}
 
 /* the line: the older ones folded, one before, the one looked at in the middle, one after, the later ones folded */
 #road{--w:66px;--space:12px;display:flex;position:relative;height:66px;margin:8px 0 0;padding:10px 0 0;overflow:hidden;scrollbar-width:none;transition:--fl .3s,--fr .3s;mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
@@ -104,7 +106,8 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 #road>.hid{flex:0 0 0px;margin-inline-end:0;opacity:0;visibility:hidden;overflow:hidden}
 #road>.gap{padding-top:10px}
 #road button{width:100%;height:48px;padding:10px 0;color:var(--mut);font-size:13px;line-height:18px;white-space:nowrap;transition:color var(--point)}
-#road button:hover,#road [aria-pressed=true]{color:var(--ink)}
+#road [aria-pressed=true]{color:var(--ink)}
+@media(hover:hover){#road button:hover{color:var(--ink)}}
 #road [aria-pressed=true]{font-weight:500}
 #road [aria-pressed=false] .it:not(:last-child){display:none}
 #road [aria-pressed=true] .it:not(:last-child){margin-inline-end:7px}
@@ -126,7 +129,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .pile i:nth-child(1){--x:10px;--y:-6px;--s:.8;opacity:.3}
 .pile i:nth-child(2){--x:5px;--y:-3px;--s:.9;opacity:.55}
 .pile i:nth-child(3){--x:0px;--y:0px;--s:1}
-.fold:hover i{--by:1.45}
+@media(hover:hover){.fold:hover i{--by:1.45}}
 .r .pile i{background:light-dark(#c9c9c9,#5a5a5a);margin-inline:10px 0}
 .r .pile i:nth-child(1){--x:-10px}
 .r .pile i:nth-child(2){--x:-5px}
@@ -145,7 +148,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .main .segs.many{gap:1px}
 .main .segs i{border-radius:3px;overflow:visible}
 .main .segs i::before{content:"";position:absolute;inset:-12px -2px;z-index:1}
-#road>div:not(.main) [data-name]:hover .segs{transform:scaleY(1.5)}
+@media(hover:hover){#road>div:not(.main) [data-name]:hover .segs{transform:scaleY(1.5)}}
 .h-work{--tone:color-mix(in srgb,var(--hue) 78%,var(--line));--hue:var(--work)}
 .h-check{--tone:color-mix(in srgb,var(--hue) 78%,var(--line));--hue:var(--check)}
 .h-fix{--tone:color-mix(in srgb,var(--hue) 78%,var(--line));--hue:var(--fix)}
@@ -153,7 +156,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .h-done{--tone:var(--done);--hue:var(--done)}
 .h-still{--tone:var(--mut);--hue:var(--mut)}
 /* pointing at a piece lights its card, never the other way round */
-.main .segs i:hover{transform:scaleY(1.7)}
+@media(hover:hover){.main .segs i:hover{transform:scaleY(1.7)}}
 .card.twin{box-shadow:0 0 0 1.5px var(--hue,var(--mut))}
 /* a version went out: its parts close into one line, and a soft light runs along it once */
 .won .segs{gap:0!important;overflow:hidden}
@@ -184,6 +187,11 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 #key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 4px 0;color:var(--mut);font-size:12px}
 #key span{display:flex;gap:5px;align-items:center}
 #key svg{width:14px;height:14px}
+#key i{font-style:normal;white-space:pre}
+#key u{text-decoration:none}
+/* and one for these, with shorter words */
+@media(max-width:560px){#key{flex-wrap:nowrap;justify-content:space-between;gap:4px}#key u{display:none}}
+@media(max-width:380px){#key{font-size:11px}#key span{gap:3px}}
 
 /* a card: of one size, whatever it says; all of it opens its thread */
 .card{position:relative;scroll-margin:8px 0 24px;display:flex;gap:10px;align-items:flex-start;height:88px;padding:10px 12px;margin-bottom:var(--gap);border-radius:8px;background:var(--card);box-shadow:0 0 0 1px var(--edge),0 1px 2px #0000000a;outline:1px dashed transparent;outline-offset:-1px;transition:background var(--tint),outline-color var(--tint),opacity var(--room),box-shadow var(--room)}
@@ -252,13 +260,13 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .start::after{content:"";position:absolute;inset:-11px}
 .start svg{display:block;width:22px;height:22px;stroke-width:1.7}
 .start circle{opacity:.55}
-.start:hover{background:var(--ink);color:var(--card)}
+@media(hover:hover){.start:hover{background:var(--ink);color:var(--card)}}
 .start:focus-visible{border-radius:50%}
 .start .dot{position:absolute;right:-1px;top:-1px}
 .facts{flex:1;display:flex;gap:12px}
 .facts>*{position:relative;z-index:1;display:inline-flex;gap:4px;align-items:center;border-radius:4px;color:var(--mut);font-size:12px;font-style:normal;line-height:18px;font-variant-numeric:tabular-nums;text-decoration:none}
 .facts>:is(a,button)::after{content:"";position:absolute;inset:-9px -6px}
-.facts>:is(a,button):hover{color:var(--ink)}
+@media(hover:hover){.facts>:is(a,button):hover{color:var(--ink)}}
 .facts svg{width:13px;height:13px}
 .ok{stroke:var(--done)}
 .go-on{stroke:var(--work)}
@@ -283,6 +291,9 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 #pane{z-index:15;inset:12px 12px 12px auto;width:min(390px,calc(100vw - 24px));display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:var(--top);transition:transform var(--pane),opacity var(--swap),width var(--wider)}
 #pane.shut{transition:transform var(--unpane),opacity var(--unpane),visibility var(--unpane);transform:translateX(24px);opacity:0;visibility:hidden}
 #pane.big{width:calc(100vw - 24px)}
+/* it follows the finger, and stands on top of a phone's keyboard */
+#pane{margin-bottom:var(--kb,0px)}
+#pane.drag{transition:none}
 .bar-top{display:flex;gap:2px;align-items:center;padding:10px 10px 10px 16px}
 .bar-top b{flex:1;font-weight:600}
 .bar-top span{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -301,13 +312,13 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 #pane a{color:inherit}
 .why{color:var(--mut);font-size:13px}
 pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,monospace}
-@media(max-width:560px){#pane,#pane.big{inset:auto 0 0 0;width:auto;max-height:66vh;border-radius:16px 16px 0 0}#pane:has(iframe){height:66vh}#pane.shut{transform:translateY(24px)}#pane [data-do=big]{display:none}}
+@media(max-width:560px){#pane .bar-top{position:relative;touch-action:none}#pane .bar-top::before{content:"";position:absolute;top:5px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:light-dark(#0000002e,#ffffff38)}#pane .say{margin-bottom:max(12px,env(safe-area-inset-bottom))}#pane,#pane.big{inset:auto 0 0 0;width:auto;max-height:min(66vh,calc(100dvh - var(--kb,0px) - 12px));border-radius:16px 16px 0 0}#pane:has(iframe){height:66vh}#pane.shut{transform:translateY(24px)}#pane [data-do=big]{display:none}}
 /* pictures and films */
 .two{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,45%),1fr));gap:12px}
 .shot{position:relative;display:block;cursor:zoom-in}
 .shot.film{cursor:pointer}
 .shot>:is(img,video){display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:9px;background:var(--lane);transition:filter var(--point)}
-.shot:hover>:is(img,video){filter:brightness(1.1)}
+@media(hover:hover){.shot:hover>:is(img,video){filter:brightness(1.1)}}
 .shot:focus-visible{outline-offset:3px;border-radius:9px}
 .shot>span{display:block;margin-top:6px;font-size:13px;font-weight:500}
 .shot>svg,.shot>em{position:absolute;background:#000000a6;color:#fff}
@@ -318,8 +329,9 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 #pane .body>.opts{margin:0 8px 12px}
 .opt{display:grid;grid-template-columns:24px minmax(0,1fr) 16px;gap:12px;align-items:center;position:relative;width:100%;padding:12px 8px;border-radius:9px;transition:background var(--point)}
 .opt+.opt::before{content:"";position:absolute;inset:-.5px 8px auto;height:1px;background:var(--edge)}
-.opt:is(:hover,[aria-pressed=true]){background:var(--veil)}
-.opt:hover::before,.opt:hover+.opt::before{opacity:0}
+.opt[aria-pressed=true]{background:var(--veil)}
+@media(hover:hover){.opt:hover{background:var(--veil)}}
+@media(hover:hover){.opt:hover::before,.opt:hover+.opt::before{opacity:0}}
 .opt:focus-visible{outline-offset:-2px}
 .opt .nr{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--veil);font-size:12px;color:var(--mut);transition:background var(--point),color var(--point)}
 .opt[aria-pressed=true] .nr{background:var(--ink);color:var(--bg)}
@@ -327,7 +339,8 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 .opt em{font-size:12px;color:var(--mut);margin-inline-start:8px}
 .opt small{display:block;margin-top:1px;font-size:13px;line-height:1.4;color:var(--mut)}
 .opt>svg{width:16px;height:16px;color:var(--mut);opacity:0;transition:opacity var(--point)}
-.opt:is(:hover,:focus-visible)>svg{opacity:1}
+.opt:focus-visible>svg{opacity:1}
+@media(hover:hover){.opt:hover>svg{opacity:1}}
 @media(hover:none){.opt>svg{opacity:.7}}
 
 /* the message box, measured from the app's own: one row at rest, two while it listens */
@@ -340,11 +353,10 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 .acts{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-height:var(--tool)}
 .acts .icon{--size:var(--tool);border-radius:8px;color:var(--sign)}
 .acts .send{background:var(--send);color:#fff;transition:background var(--point),transform var(--point),opacity var(--point)}
-.acts .send:hover{background:color-mix(in srgb,var(--send) 88%,#fff)}
+@media(hover:hover){.acts .send:hover{background:color-mix(in srgb,var(--send) 88%,#fff)}}
 .acts .send.idle{background:none;color:var(--mut);opacity:.75;pointer-events:none}
 .acts .send svg{width:19px;height:19px}
 .stop i{width:14px;height:14px;border-radius:3.5px;background:currentColor}
-.ending .stop{opacity:.45}
 .say .why{display:block;padding:0 15px 10px}
 .say .why:empty{display:none}
 .say:is(.tall,.live) .in{grid-template-columns:minmax(0,1fr);row-gap:8px}
@@ -362,13 +374,15 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 .mic{position:relative}
 .mic .ring{position:absolute;inset:8px;border-radius:50%;border:1.6px solid color-mix(in srgb,var(--sign) 32%,transparent);border-top-color:var(--sign);opacity:0}
 .mic:active .cap,.join .mic .cap{fill:currentColor}
-.join .mic{pointer-events:none}
-.join .mic svg{opacity:0;transition:opacity .05s .1s}
-.join .mic .ring{opacity:1;transition:opacity .05s .1s}
+.join .mic:not(.on) svg{opacity:0;transition:opacity .05s .1s}
+/* blue: it is on and does not listen, for a moment before, and after the stop until the line is closed */
+.acts .mic.on{background:light-dark(#dbe9fb,#26384d);color:light-dark(#257de0,#5aa5f0)}
+.closing .mic{pointer-events:none}
+.join .mic:not(.on) .ring{opacity:1;transition:opacity .05s .1s}
 @media(pointer:coarse){.say{--tool:40px}.acts .icon{border-radius:11px}.mic .ring{inset:12px}.say textarea,.hears{font-size:16px}}
 
 /* one picture or film in full: always dark, whatever the board is */
-#full{color-scheme:dark;--top:#121212f5;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--top);color:var(--ink);overflow:hidden}
+#full{color-scheme:dark;--top:#121212f5;width:100vw;height:calc(100dvh - var(--kb,0px));max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--top);color:var(--ink);overflow:hidden}
 #full[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 #full::backdrop{background:none}
 #full .bar-top{gap:10px;padding-inline:18px 12px}
@@ -379,7 +393,7 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 .stage.zoomed{cursor:grab}
 .stage.zoomed:active{cursor:grabbing}
 .media{position:relative;display:grid;will-change:transform;user-select:none}
-.media>:is(img,video){display:block;max-width:calc(100vw - 24px);max-height:calc(100dvh - 185px);border-radius:6px;-webkit-user-drag:none}
+.media>:is(img,video){display:block;max-width:calc(100vw - 24px);max-height:calc(100dvh - var(--kb,0px) - 185px);border-radius:6px;-webkit-user-drag:none}
 .media>img{pointer-events:none}
 .foot{justify-self:center;width:min(520px,calc(100vw - 8px));margin-top:12px}
 .foot .say{margin-bottom:0}
@@ -389,6 +403,24 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 /* a marked spot, which keeps its size when the picture grows */
 .pin{transition:background var(--point),color var(--point),box-shadow var(--point);position:absolute;display:grid;place-items:center;width:24px;height:24px;margin:-12px;border-radius:50%;transform:scale(calc(1/var(--z,1)));background:#fff;color:#191919;font-size:12px;font-weight:600;box-shadow:0 1px 6px #00000080}
 .pin.at{background:var(--said);color:#fff;box-shadow:0 0 0 3px #ffffffd9,0 2px 8px #00000080}
+
+/* touch: nothing waits for a second tap, each sign is as large as a finger, and a press answers at once */
+/* a pull to the side is meant for the line or a picture, never for the page before this one */
+html,body{overscroll-behavior-x:none}
+html{-webkit-tap-highlight-color:transparent}
+button,a,.card{touch-action:manipulation}
+#road:not(.open),#road:not(.open) *{touch-action:pan-y pinch-zoom}
+@media(pointer:coarse){
+  .card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  .card:active:not(:has(button:active)){background:light-dark(#f6f6f6,#333);transition:background .06s}
+  .facts>:is(a,button)::after{inset:-12px -7px}
+  #pane .bar-top .icon{--size:40px;margin-block:-6px;border-radius:11px}
+  .row button{position:relative}
+  .row button::after{content:"";position:absolute;inset:-8px -1px}
+  #full .bar-top .icon,#full nav .icon{--size:42px;border-radius:11px}
+}
+/* a card that nobody sees does not move */
+.card[data-off] *,.card[data-off] ::before,.card[data-off] ::after{animation-play-state:paused!important}
 
 /* everything that moves by itself */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}

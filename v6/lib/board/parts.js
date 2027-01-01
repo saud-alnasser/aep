@@ -73,7 +73,7 @@ function link(el, page) {
 }
 
 /* the one label */
-// The one tooltip. Never on touch, where a press opens the thread.
+// The one tooltip. By touch it comes when one holds, and then that press opens nothing.
 let tipOn = null; let tipT;
 const unhint = () => { clearTimeout(tipT); tipOn = null; $('tip').classList.remove('on'); };
 const clipped = (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
@@ -87,7 +87,7 @@ function spot(el) {
   const its = words.getBoundingClientRect(); const left = Math.max(at.left, its.left);
   return { left, top: at.top, bottom: at.bottom, width: Math.min(at.right, its.right) - left };
 }
-function hint(el) {
+function hint(el, after = el.matches('.card b') ? 400 : 250) {
   const [text, more] = saying(el);
   if (!text) { unhint(); return; }
   const T = $('tip');
@@ -108,7 +108,7 @@ function hint(el) {
     // What moves on takes its label away.
     const watch = () => { if (tipOn !== el) return; const now = spot(el); if (!el.isConnected || Math.abs(now.left - at.left) > 1 || Math.abs(now.top - at.top) > 1) unhint(); else requestAnimationFrame(watch); };
     requestAnimationFrame(watch);
-  }, warm ? pace('go').duration : el.matches('.card b') ? 400 : 250);
+  }, warm ? pace('go').duration : after);
 }
 document.addEventListener('pointerover', (event) => {
   if (event.pointerType === 'touch' || grab?.on) return;
@@ -118,3 +118,20 @@ document.addEventListener('pointerover', (event) => {
 document.addEventListener('focusin', ({ target }) => { if (!target.matches(':focus-visible')) return; const its = target.closest('.card')?.querySelector('b') ?? target; hint(its); });
 for (const name of ['focusout', 'pointerdown', 'pointerleave']) document.addEventListener(name, unhint);
 document.addEventListener('scroll', unhint, true);
+{
+  let timer; let at = null; let held = false; let until = 0;
+  const off = () => { clearTimeout(timer); at = null; };
+  const end = () => { off(); if (!held) return; held = false; until = performance.now() + 120; setTimeout(() => { if (!held) unhint(); }, 1400); };
+  document.addEventListener('pointerdown', (event) => {
+    off();
+    if (event.pointerType !== 'touch' || !event.isPrimary || !event.target.closest) return;
+    const its = event.target.closest('[data-tip], .main .segs i') ?? event.target.closest('.card')?.querySelector('b');
+    if (!its) return;
+    at = [event.clientX, event.clientY];
+    timer = setTimeout(() => { if (!its.isConnected || !saying(its)[0]) return; held = true; hint(its, 0); }, 420);
+  }, true);
+  document.addEventListener('pointermove', (event) => { if (at && Math.hypot(event.clientX - at[0], event.clientY - at[1]) > 8) off(); }, true);
+  for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, end, true);
+  document.addEventListener('click', (event) => { if (performance.now() < until) { event.stopPropagation(); event.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', (event) => { if (at || held) event.preventDefault(); });
+}

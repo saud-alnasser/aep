@@ -99,6 +99,8 @@ function paint(one, fresh) {
     if (page) el.removeAttribute('tabindex'); else el.tabIndex = 0;
   }
 }
+/** What nobody sees does not move. */
+const seeing = new IntersectionObserver((list) => { for (const { target, isIntersecting } of list) target.toggleAttribute('data-off', !isIntersecting); }, { rootMargin: '40px' });
 function cardOf(card) {
   let one = cards.get(card.id);
   if (!one) {
@@ -107,7 +109,7 @@ function cardOf(card) {
     const [head, dev, go, title, low, say, bots, list] = [make('span', '', 'ttl'), make('span', '', 'dev'), make('span'), line('b'), make('span', '', 'line'), line('small'), make('span', '', 'bots'), make('span', '', 'facts')];
     low.append(list, bots); head.append(title, dev); box.append(head, say, low, go); el.append(sign('next'), box);
     one = { came: 0, el, title, dev, go, say, bots, facts: list };
-    cards.set(card.id, one);
+    cards.set(card.id, one); seeing.observe(el);
   }
   return one;
 }
@@ -126,7 +128,7 @@ function lay(list) {
 /** Where each card is at this moment, also in the middle of a flight. */
 const places = () => new Map([...cards].filter(([, one]) => one.el.isConnected).map(([id, one]) => [id, (one.flies ?? one.el).getBoundingClientRect()]));
 /** Takes all cards away. They go off to the side from which the new ones don't come. */
-function clear(by = 0) { cards.clear(); LANES.forEach(({ col }) => { copyOff(col, by); col.replaceChildren(); }); }
+function clear(by = 0) { cards.clear(); seeing.disconnect(); LANES.forEach(({ col }) => { copyOff(col, by); col.replaceChildren(); }); }
 /** From where each card was to where it is now: the ones that changed lanes fly, the others make room. */
 function glide(was, moved) {
   if (still.matches) return;
@@ -146,7 +148,7 @@ function glide(was, moved) {
     if (!moved.has(id) && !one.flies) { go(one.el, [{ transform: `translate(${X}px,${Y}px)` }, {}], 'give', { id: 'glide', delay: Math.min(i, 8) * 16, fill: 'backwards' }); continue; }
     // A lane cuts off what is in it: a card in flight is a copy above them all.
     const flies = one.el.cloneNode(true);
-    flies.setAttribute('aria-hidden', 'true'); flies.inert = true; flies.classList.add('flies'); flies.style.visibility = '';
+    flies.setAttribute('aria-hidden', 'true'); flies.inert = true; flies.classList.add('flies'); flies.style.visibility = ''; flies.removeAttribute('data-off');
     for (const [name, px] of Object.entries({ left: to.left, top: to.top, width: to.width, height: to.height })) flies.style[name] = `${px}px`;
     one.flies?.remove(); one.flies = flies; one.lands = to;
     document.body.append(flies);
