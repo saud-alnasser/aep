@@ -47,4 +47,4 @@ The person isn't asked again for what they answered, and clearing `scratch`, `wo
 
 ## next
 
-- The merge, which is the release: it waits for the person's yes.
+- Nothing. It is in main as 332739de (pull request 110), released as 6.2.1 on 2027-01-01 with the person's yes.
