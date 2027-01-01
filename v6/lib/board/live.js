@@ -33,7 +33,7 @@ function frame() {
   road(version);
   tryButton(version);
   const text = (!version ? '' : version.kind === 'none' || version.empty ? 'Nothing planned yet' : version.kind === 'next' ? many(version.cards.length, 'wish').replace('wishs', 'wishes') : version.kind === 'later' ? many(version.cards.length, 'idea') : waits(version) ? `${version.done} of ${version.all} done` : version.kind === 'was' && version.out ? `Version ${version.tag} is out` : version.kind === 'was' && /\d$/.test(version.label) ? `${version.label} is finished` : `${version.done} of ${version.all} done`);
-  const num = $('num'); if (!num.firstChild) num.append(make('b'), make('small'));
+  const num = $('num'); if (!num.querySelector('b')) num.prepend(make('b'), make('small'));
   put(num.firstChild, text); put(num.children[1], version?.today ? `${version.today} today` : '');
   threads();
   tell();
