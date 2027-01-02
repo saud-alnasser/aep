@@ -9,10 +9,10 @@ their way, and the person keeps their own way of working. A project's own rules 
 ## What it rests on
 
 - **The person's attention is the currency.** It isn't wasted.
-- **Safeguards are needed.** What can't be undone, a release, and what is theirs to decide wait for the person's yes.
+- **Safeguards are needed,** for real and lasting harm that the person didn't order: what can't be undone, money, other people and their projects, keys and access. What they ordered is ordered to its end.
 - **The best that is known.** It learns from Anthropic, from professional engineers who build with agents, and from Boris
   Cherny, who made Claude Code, and how he uses it.
-- **What Claude can do is put to good use,** above all leading many agents.
+- **What Claude can do is put to good use,** above all leading many agents. AEP adds nothing that it does by itself.
 
 ## Principles
 
@@ -27,8 +27,8 @@ The person's own. They decide where no rule does.
 
 - The person said once what they want, and was asked only what was worth asking.
 - What came back does that, and somebody saw it work. A claim is no proof.
-- Nothing that waits for their yes happened without it.
-- In a project without AEP, nothing in the work gives it away.
+- No lasting harm happened that they didn't order, and they were asked for nothing else.
+- In a project without AEP, the work follows that project's own way and AEP leaves none of its files there. That an agent helped is said openly.
 
 ## What it is not
 

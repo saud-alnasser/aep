@@ -6,8 +6,8 @@
 </p>
 
 **AEP, the Agentic Engineering Protocol, is for anyone who hands work to AI agents and wants the last word.** It keeps
-your rules in front of the agent, brings the job back after a long chat, and has the agent wait for your yes before
-what can't be taken back: a release, money, someone else's project, a key leaving your computer, deleting the only copy.
+your rules in front of the agent, brings the job back after a long chat, and carries what you order to its end. It stops only before
+lasting harm that you didn't order: a release, money, someone else's project, a key leaving your computer, data that has no copy.
 
 ### Start
 
@@ -31,17 +31,17 @@ Tried on Windows only so far.
 </p>
 
 A small fix is simply done, and counted. For new or large work the agent first asks what would change the result, and "you decide"
-is an answer. Each job has a folder of its own too, so two chats never collide.
+is an answer. Each job has a folder of its own, so two chats never collide, and nothing of it is left once it is in main.
 
-**A product has a finish line.** From a rough idea the agent asks a little, builds something to try, and lays out what this
-iteration will do, with what you didn't think of. You agree to it. A wish on the way goes to the next one, "do this
+**A product goes by iterations,** each one goal that you and the agent agree on. From a rough idea the agent asks a little, builds something to try, and lays out what this
+iteration will do, with what you didn't think of. You agree to it; how it is done is the agent's. A wish on the way goes to the next one, "do this
 first" goes to the top, and "how far are we?" is counted, never guessed. What was accepted stays, and is changed only on purpose.
 
-**Every feature is written down,** also one that an agent added by itself. The board marks that one as its own idea. You don't
+**Every feature is written down and kept true,** by whoever changes it and once more by the one who looks at the end; also one that an agent added by itself. The board marks that one as its own idea. You don't
 want it: say "remove it".
 
 **You aren't asked about a merge that can hurt nobody.** In your own project that nobody uses yet, everything that passed its check goes in. The more people
-depend on it, the more waits for you: live and used, all of it, but for low risk that waits in main for a release. Written nowhere counts as live and used. Somebody else's project always waits.
+depend on it, the more waits for you: live and used, all of it, but for low risk that waits in main for a release. Written nowhere: the agent looks, and a version that is out counts as people who use it. Somebody else's project waits, unless you ordered it.
 Every change that isn't small gets one look by an agent that didn't make it.
 
 ### The board
@@ -70,7 +70,7 @@ Say "show me the board". The cards move by themselves as the work goes on, and s
 ### In somebody else's project
 
 A project that doesn't use AEP stays as it is. Its plan, features and jobs stand in your own `~/.aep/outside/`, and nothing of
-AEP goes into it. Its own rules come first: branches, commits and texts take its form, and nothing is sent without your yes.
+AEP goes into it. Its own rules come first: branches, commits and texts take its form, that an agent helped is said openly, and nothing is sent that you didn't order.
 
 ### With another tool
 
@@ -118,11 +118,11 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
 <summary><b>Extras: a lock on GitHub, a private page, updates</b></summary>
 
 - **A lock on GitHub.** `node setup.mjs --lock <project>` shows which of GitHub's own rules would protect the
-  project. `--put` sets them, after your yes.
+  project. `--put` sets them, when you order it.
 - **A private page.** Chats and cloud threads can't read your computer. A page on Claude that only you can see holds
   copies for them, and your computer keeps it true. Say "set up the private page". What stands under a heading
   `private` never goes there.
-- **Updates.** Once a day a new chat reads one public line on GitHub to see whether a newer AEP is out, and tells you.
+- **Updates.** Once a day a new chat reads one public line on GitHub to see whether a newer AEP is out, and tells you once for each.
   It sends nothing about you, and updates nothing by itself.
 
 </details>
@@ -137,11 +137,12 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
   what you can't lose.
 - What an agent keeps for itself in `scratch`, `worktrees` and `held` it clears without asking. Something of yours
   comes in there as a copy only, or under `held/theirs-…`, which nobody clears. A move inside a script isn't seen.
-- A yes counts only as a short plain answer to the question, for that very command, once. Anything else, and it
-  asks again. A picture that you send beside a yes in a project's own chat isn't seen.
+- What a command would lose for good is kept first, in `~/.aep/held/kept-…` and, for commits, in the project's own Git: 2 GB at most, for thirty days. Packages and what a build
+  made are not. A database or a server has no copy, so that waits unless you ordered it.
+- An order is your own sentence, and the agent names it. A program sees whether you wrote it, not whether you meant that very step.
 - A failed check stops a merge where `project.md` names the check and the merge goes through the agent on this computer.
   A merge that you press on GitHub is held by GitHub's own lock only.
-- A forced push is asked about only where commits known here would be lost: what was last fetched from a server with a
+- A forced push is looked at only where commits known here would be lost: what was last fetched from a server with a
   name of its own. An address or a pattern in the push isn't followed.
 - A stop that gets no answer in time holds the command and says so. One that is broken has Claude Code ask you.
 - In a cloud thread nothing stops a command. There the rules hold, and the lock on GitHub.

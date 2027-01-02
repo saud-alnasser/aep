@@ -33,6 +33,9 @@ The first no turns it down:
 | Is it a repair, with no new feature, command, setting or step? | turned down; a new process worth having is the person's |
 | Is it worth its words and its code in every project? | turned down |
 
+**Then, before the repair, two questions:** which rule of ours made this happen? Can that rule go, or become simpler? An exception comes only where neither can, and a repair that has the person asked
+once more, or adds a step, says on its job's page why nothing else would do.
+
 A wish, or friction that only one project has, is turned down with its reason, to whoever sent it. The same complaint from
 several people is not one project's.
 
@@ -57,7 +60,9 @@ two small releases where one would do are a fault of ours.
 One job. A patch release holds repairs, each with a test that fails without it. A feature the person asked for
 makes a minor one, and takes the waiting repairs in. Neither goes in before its day. Then **one sweep** over what
 AEP costs, last: the slowest or the wordiest part, for a feature the words it adds, measured before and after, with nothing it does changed.
-It is merged with the person's yes.
+It is merged when the person orders it. The changelog says how many questions it takes away and how many it adds.
+
+**A release asks no project to change,** and renews no page that the person has open: old files are read as they stand, and what is newer comes when a feature is touched anyway.
 
 Where what agents read has changed, `node evals/run.mjs` runs once before it, as `evals/README.md` says. It holds nothing up: what
 it shows is looked at.

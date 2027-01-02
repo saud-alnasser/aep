@@ -1,5 +1,21 @@
 # Changelog
 
+## 6.4.0
+
+You are needed only for real, lasting harm that you didn't order. It takes questions away and adds none.
+
+- **What you order is ordered to its end.** No mark, no second yes. An agent names your own sentence, and a program looks whether you wrote it, here or in the project's chat.
+- **What a command would lose is kept for a month** in place of a question: files that stand nowhere else, branches, stashes, unsaved work. At most 2 GB, and a deleted file takes no extra space. Packages, builds and what Git has aren't copied.
+  What has no copy waits still: a database, a server, history that others have.
+- **Who uses a project is looked up.** Written nowhere no longer counts as live and used. Your table of merges is the same. A change under `.aep/` alone goes in.
+- **A change to a rule or a line about the stage asks nothing by itself;** an agent's own idea to loosen one is still a question.
+- **No commit is held for a missing job.** A small job gets its page and closes it once its check passed.
+- **Feature pages stay true.** The one who looks with fresh eyes sets right what the change added, changed or took out. In a small fix the builder does. That one also says the risk, so the separate risk reader is gone.
+- **The pages point and leave the way to the model.** The one about iterations is a third shorter: an iteration is the goal you agreed on, what must be true at its end and its version, never how.
+- **Where advice comes from** no longer stands in what an agent reads, several wishes in one message are one job, and a new chat names the very lines that `.aep/project.md` lacks.
+- **A newer AEP is named once,** not each day, and asks no project to change.
+- In somebody else's project that an agent helped is said openly.
+
 ## 6.3.4
 
 Repairs only.

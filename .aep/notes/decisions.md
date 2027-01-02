@@ -18,7 +18,11 @@ Each of these was tried the simpler way in version 5, or attacked in review. The
   a local commit, an old base.
 - **A program passes an unpaid check only on GitHub's own proof.** Other services word it each their own way.
 - **No yes for every project.** One for AEP's upgrades everywhere was built and dropped: AEP runs in projects that are not the person's.
-- **An agent never writes its own yes.** One that did was stopped by Claude Code as giving itself permission.
+- **An agent never writes its own yes.** One that did was stopped by Claude Code as giving itself permission. Since 6.4 it names the person's own sentence, and a program looks whether they wrote it.
+- **No question with a mark, and no yes for one line alone.** Until 6.3.4 a yes had to come right after the question and counted once. In real chats the person was asked again for what they had just ordered.
+- **A copy beats a question.** What one command would lose on this computer is kept for a month. Only what has no copy waits: databases, servers, history that others have.
+- **What the chat didn't see isn't proven by asking.** Who uses a project stands in it mostly; "unknown counts as live" made every young project ask.
+- **The sentence is not judged by the program.** Whether "tidy up" covers that branch is for the agent to say; a program that guessed at it failed both ways.
 - **A program states facts at the end of a turn, and the agent decides.** It speaks once a turn.
 - **The person's wishes say which model does what.** `pages/work/helpers.md` names one only for who wrote nothing down, and gives way to them.
 - **A program is known by its number and its start time.** Windows gives an ended program's number to another, and a reviewer once

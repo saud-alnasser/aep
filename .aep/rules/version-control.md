@@ -13,7 +13,7 @@ request.
 | **push the job's branch, open its draft pull request, mark it ready when its proof is there** | force-pushing a branch someone else may hold |
 
 **What ships is a release as soon as it is in `main`:** all that `setup.mjs` installs (`pages/`, `forms/`, `lib/`, `board.mjs`, `claude/`,
-`setup.mjs` itself) and `version.txt`. Such a merge waits for the person's yes, one for each release. All else, such as `.aep/`,
+`setup.mjs` itself) and `version.txt`. Such a merge waits until the person orders that release. All else, such as `.aep/`,
 `tests/`, `evals/`, the README and the checks on GitHub, goes in by itself, but for what the person's wishes hold back: rules about
 what waits for a yes, about keys or releases, and removing what is saved nowhere else. So they said on 2027-01-01 and 2027-01-02. `--admin` stays theirs.
 

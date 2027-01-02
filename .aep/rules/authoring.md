@@ -20,9 +20,11 @@ pointing to where it stands.
 Before a line goes onto a page, ask what goes wrong without it, and whether a program or a tool limit could hold it
 instead. General craft, emphasis and steps that the model takes anyway cost every project tokens and change nothing.
 
-## The simplest repair first
+**Point, don't script.** Say what shall be true at the end and why. How to get there is written only where it prevents real harm, or where a program or another person depends on that very form.
 
-This is for what guides agents, not for a project's own code. A fault gets the smallest change that ends it: a word
+## The simplest repair first, at the cause
+
+This is for what guides agents, not for a project's own code. Ask first which rule of ours made the fault happen, and whether it can go: an exception beside it leaves the cause standing. A fault gets the smallest change that ends it: a word
 taken out, then a line, then a program. The time that AEP adds to a job only shrinks: measure it before and after a
 change, and with each new model look at what can go.
 
