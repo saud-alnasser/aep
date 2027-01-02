@@ -430,6 +430,11 @@ test('what is copied over other files is looked at, each by its name', () => {
     const its = copies(at); assert.deepEqual([its['a.txt'], its['c.txt']], ['first\n', 'deep\n'], line);
     assert.equal('alone.txt' in its, /MIR/.test(line), line);
   }
+  const ps = { tool: 'PowerShell' };
+  for (const [line, more] of [['cp -r "$PWD/new/." private'], ['rsync -av new/ private/ --exclude node_modules'], ['cp -t private new/a.txt'], ['cp -rt private new/a.txt new/b'], ...(windows.length ? [['Copy-Item -Recurse -Force -Destination private -Path new\\*', ps], ['xcopy /s /e /y new\\* private\\', ps], ['cmd /c "copy new\\a.txt private\\a.txt /Y"', ps]] : [])]) { const at = fresh(); assert.equal(at.wall(line, more), null, line); assert.equal(copies(at)['a.txt'], 'first\n', line); }
+  // A great many at once: Git is asked once, and what is the same already is none of it.
+  const big = fresh(); for (let i = 0; i < 1_500; i += 1) big.put({ [`private/many/${i}`]: i % 2 ? 'same\n' : 'old\n', [`new/many/${i}`]: i % 2 ? 'same\n' : 'newer\n' });
+  const began = Date.now(); big.lets('cp -r new/many/. private/many/'); assert.ok(Date.now() - began < 15_000); assert.equal(Object.keys(copies(big)).length, 750);
   const at = fresh(); passes(at, 'cp new/a.txt docs/', 'cp -r new docs/', 'cp -rn new/. private', 'cp -r new/. elsewhere');
   at.put({ 'docs/a.txt': 'unsaved\n' }); at.lets('git mv -f package.json docs/a.txt'); assert.equal(copies(at)['a.txt'], 'unsaved\n');
 });
