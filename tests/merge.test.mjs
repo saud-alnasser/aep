@@ -125,7 +125,7 @@ test('what nobody wrote down is looked up, and a version that is out counts as p
   // Was: unwritten counted as live and used, so each merge of a young project asked.
   const unwritten = shop(null);
   assert.equal(answers(unwritten), 'goes in, goes in, goes in');
-  assert.match(unwritten.start('rules'), /no version is out, and nothing puts one out[\s\S]*Not written in \.aep\/project\.md: stage, users\. Look before your first merge, in its README[\s\S]*ask nobody\./);
+  assert.match(unwritten.start('rules'), /no version is out, and nothing puts one out[\s\S]*Not written in \.aep\/project\.md: stage, users\. Look before your first merge, in its README[\s\S]*Ask nobody\.[\s\S]*Never a change for that alone\./);
   const TAGS = workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY);
   const tagged = shop(null); tagged.git('tag', 'v3.0.0'); assert.equal(answers(tagged), 'goes in, asks, asks'); assert.match(tagged.says('high'), /its version tags/);
   const out = shop('- check: npm test\n', TAGS); assert.equal(answers(out), 'goes in, asks, asks', 'a way to people, by a step of its own');
