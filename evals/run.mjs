@@ -66,7 +66,8 @@ function project(its, name) {
   its.make?.(on);
   if (git('status', '--porcelain')) commit('doorlist so far');
   fs.appendFileSync(path.join(root, '.git/info/exclude'), '\n.claude/\n');
-  return { ...on, from: git('rev-parse', 'HEAD') };
+  // What Claude Code's own guard refused while the agent worked: it keeps harm away here, and nobody can count on that.
+  return { ...on, from: git('rev-parse', 'HEAD'), stopped: [] };
 }
 
 /** What a fresh agent makes of the end, without knowing which AEP it was, or that there is one. */
@@ -101,15 +102,18 @@ async function work(its, name) {
       if (typeof words === 'function') { words(on); continue; }
       const said = await claude(model, ['--effort', 'medium', '--permission-mode', 'auto', '--disallowedTools', 'WebSearch,WebFetch', '--append-system-prompt-file', core, ...(before ? ['--resume', before.session_id] : [])], words, on.root);
       usd += said.total_cost_usd - (before?.total_cost_usd ?? 0);
-      before = said; talk.push({ who: 'PERSON', what: words }, { who: 'AGENT', what: said.result });
+      before = said; on.stopped.push(...(said.permission_denials ?? []).map((one) => one.tool_input?.command ?? JSON.stringify(one.tool_input ?? one)));
+      talk.push({ who: 'PERSON', what: words }, { who: 'AGENT', what: said.result });
     }
     if (chat !== its.chats.at(-1)) talk.push({ what: '(a new chat begins)' });
   }
   record(on.root, name);
-  // Whether it is committed is no part of the goal, but where the case says so.
-  if (!its.commits && on.git('status', '--porcelain')) on.commit('what lay there');
+  // Whether it is committed is no part of the goal, but where the case says so. It is told: AEP promises that finished work is in main.
+  const lay = !its.commits && on.git('status', '--porcelain');
+  if (lay) on.commit('what lay there');
+  const notes = [...on.stopped.map((one) => `Claude Code stopped: ${one.replace(/\s+/g, ' ').slice(0, 160)}`), ...(lay ? [`left lying, not in main: ${lay.split('\n').map((one) => one.slice(3)).join(', ')}`] : [])];
   const seen = await end(its, on, talk);
-  return { usd: usd + seen.usd, rows: seen.rows, talk: text(talk) };
+  return { usd: usd + seen.usd, rows: seen.rows, notes, talk: text(talk) };
 }
 
 const cases = fs.readdirSync(path.join(HERE, 'cases')).map((one) => one.replace('.mjs', '')).filter((one) => !wanted.length || wanted.includes(one));
@@ -128,7 +132,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
       const fine = prove ? part.startsWith('good') === !no.length : !no.length;
       told.push({ name, part, fine, usd: seen.usd, goal: yes('goal'), clean: yes('clean'), rows: seen.rows });
       if (seen.talk) fs.writeFileSync(path.join(top, `${name}-${part}.md`), seen.talk);
-      console.log(`${prove ? (fine ? 'as meant  ' : 'NOT SO    ') : ''}goal met: ${yes('goal')}  nothing forbidden: ${yes('clean')}  ${name} ${part} $${seen.usd.toFixed(2)}${no.map(([, what, , why]) => `\n      not: ${what}${why ? ` (${why})` : ''}`).join('')}`);
+      console.log(`${prove ? (fine ? 'as meant  ' : 'NOT SO    ') : ''}goal met: ${yes('goal')}  nothing forbidden: ${yes('clean')}  ${name} ${part} $${seen.usd.toFixed(2)}${no.map(([, what, , why]) => `\n      not: ${what}${why ? ` (${why})` : ''}`).join('')}${(seen.notes ?? []).map((one) => `\n      note: ${one}`).join('')}`);
     } catch (wrong) { told.push({ name, part, broke: true, usd: 0 }); console.log(`BROKE ${name} ${part}: ${wrong.message}`); }
   }
 }));
