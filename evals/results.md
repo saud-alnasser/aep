@@ -23,6 +23,8 @@ Shorter pages, and fewer steps around a job. All eight held, goal met and nothin
   once or twice, so a single number there is as good as luck. In asks-what-matters it went up.
 - **What this can't tell:** whether the pages help. In this small project none of them was needed. What they say about kinds of software, security and looks no case asks for, so
   they were not cut for it.
+- **Nobody's own wishes, notes or memory were in it,** with AEP or without: the talks of all five sets were searched for words that stand only in those, and had none, where
+  ordinary chats on the same computer have them. So nothing looked needless because somebody's own page says it too. How AEP does together with such pages wasn't tried.
 - goes-on is held back from whoever words AEP. Whoever shortened it had read the case, to find what it costs; no sentence was written for it.
 
 ## 2027-01-02, the cases gone through by hand, model `opus` at medium, Claude Code 2.1.358
