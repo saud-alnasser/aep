@@ -1,4 +1,4 @@
-# AEP 6.3.1: this repository holds version 6 only
+# Only version 6 is here
 
 ## goal
 
@@ -8,6 +8,8 @@ Who opens the repository finds AEP 6 and nothing older, sees in the README what 
 - An agent finds the features of the area it touches first.
 - Before a release it can be seen whether agents still do what a person wants.
 
+- serves: none
+- release: 6.3.1
 
 ## limits
 

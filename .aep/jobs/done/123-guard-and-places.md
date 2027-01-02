@@ -1,4 +1,4 @@
-# Guard holds when it can't look
+# Guard holds when too slow
 
 ## goal
 

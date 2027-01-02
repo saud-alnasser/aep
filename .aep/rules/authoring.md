@@ -1,32 +1,24 @@
----
-use-when: "changing anything that AEP ships: pages, forms, programs, hooks, agents, setup"
----
+# Writing what ships
 
-# Authoring what ships
+## Every change brings its test in the same pass
 
-## Every change moves its tests in the same pass
+`node --test "tests/*.test.mjs"`, or the one file for the part you work on. A change that promises something new without a test is untested.
+What people get changes: its page in `.aep/features/` changes with it.
 
-`node --test "tests/*.test.mjs"`, or the one file for the part you work on. A change that adds a checkable claim without a
-test is untested by construction. What people get changes: its page in `.aep/features/` changes with it.
+## See a new guard fire
 
-## Confirm a new guard would fire
+A guard can match something that travels with the thing it checks, and pass while the fault stands. Write it, break the
+thing on purpose, and watch it fail by name.
 
-A guard can match something travelling with the thing it checks rather than the
-thing itself, and pass while the defect sits in the tree. Write the guard, break
-the subject on purpose, and watch it fail by name.
+## Name only what exists where the text is read
 
-## Shipped text cites only what resolves where it is read
-
-It is read in whatever repository AEP works in, so it names only what exists there. This repository's
-own files do not resolve elsewhere. Where a citation carried a reason, state the
-reason instead.
+It is read in whatever project AEP works in, where this repository's own files don't exist. Say the reason itself instead of
+pointing to where it stands.
 
 ## Write what a current model would not do unasked
 
-Before adding a line to a page, ask what goes wrong without it, and whether a
-script, a hook or a tool limit could hold it instead. General craft, emphasis
-and steps the model takes anyway cost every repository tokens and change
-nothing.
+Before a line goes onto a page, ask what goes wrong without it, and whether a program or a tool limit could hold it
+instead. General craft, emphasis and steps that the model takes anyway cost every project tokens and change nothing.
 
 ## The simplest repair first
 
@@ -34,24 +26,17 @@ This is for what guides agents, not for a project's own code. A fault gets the s
 taken out, then a line, then a program. The time that AEP adds to a job only shrinks: measure it before and after a
 change, and with each new model look at what can go.
 
-## Budgets are real costs
+## Every word is paid for
 
-`pages/aep.md` is read at every start and after every shortened chat, and has a limit that a test holds. Every project pays
-for every word, so cut before you add.
+`pages/aep.md` is read at every start and after every shortened chat, and a test holds its limit. Cut before you add.
 
 ## Where a new file stands
 
-What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`; only the programs that
-its hooks call stay in `lib/`, since they share their parts with the rest. The list of pages in
-`pages/aep.md` is written by `node tools/index.mjs --write`. `look/<hash>.css` is linked by pages that people already have,
-so it is never changed or removed.
+What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`; the programs that its
+hooks call stay in `lib/`, since they share their parts with the rest. `node tools/index.mjs --write` writes the list of pages in
+`pages/aep.md`. `look/<hash>.css` is linked by pages that people already have, so it is never changed or removed.
 
-## `.aep/` here ships nothing
+## Text from elsewhere
 
-It says how this repository is worked on.
-
-## Borrowed shapes are not copies
-
-Nothing shipped is vendored. If text is ever copied from another project, the
-file says so, the licence notice ships beside it, and a test pins the
-attribution. A borrowed structure is not a copy and carries no notice.
+Nothing that ships is copied from another project. If text ever is, the file says so, its licence stands beside it, and a
+test holds that. An idea that was taken over is no copy and needs no notice.

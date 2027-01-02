@@ -29,6 +29,6 @@ Tests say what a program does. This says what agents made of the pages. All of i
 
 ## Not tried
 
-Real people beside the one who builds it, a product over months, a macOS or Linux computer, another tool than Claude Code, the Board with real
-data in Claude, a second computer, moving open issues and pull requests, a project's chat that leads threads, the lock on GitHub against GitHub itself, principles and goals. The form of goal, limits and proof is judgement: no
+Real people beside the one who builds it, a product over months, a macOS or Linux computer, another tool than Claude Code, a
+second computer, moving open issues and pull requests, a project's chat that leads threads, the lock on GitHub against GitHub itself, principles and goals. The form of goal, limits and proof is judgement: no
 study has tested it.

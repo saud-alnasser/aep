@@ -1,6 +1,6 @@
 ---
 when: changing the walls, the board's sending, what ends programs or deletes, or asking why one of them does not take the simpler way
-checked: 2027-01-01
+checked: 2027-01-02
 ---
 # Why it is not simpler
 
@@ -11,9 +11,8 @@ Each of these was tried the simpler way in version 5, or attacked in review. The
 - **Nothing on the board is guessed.** What can't be surely known is left out, and a chat that wrote nothing for half an hour isn't shown at work.
 - **An answer on the board is never a permission.** That is given in the thread alone, by the person's own hand.
 - **The board starts one command only, in one exact form, out of main.** Any page on this computer could otherwise start something.
-- **The Board in Claude is two pages,** one for all projects and one for each Claude project, since a page can't tell where it was opened.
+- **The Board in Claude is a page for each project,** since a page can't tell where it was opened. One private Sheet holds the data of all.
 - **A move takes its old places along.** A chat that is open still looks for its hooks where they stood.
-
 - **The check is read from main,** so that a change can't pick its own judge.
 - **A pull request is judged at the commits GitHub holds, never by its branch's name.** By name it could be passed six ways: a fork,
   a local commit, an old base.
@@ -21,7 +20,7 @@ Each of these was tried the simpler way in version 5, or attacked in review. The
 - **No yes for every project.** One for AEP's upgrades everywhere was built and dropped: AEP runs in projects that are not the person's.
 - **An agent never writes its own yes.** One that did was stopped by Claude Code as giving itself permission.
 - **A program states facts at the end of a turn, and the agent decides.** It speaks once a turn.
-- **Pages name roles and kinds of work, never a model.** Each person's wishes say which model does what.
+- **The person's wishes say which model does what.** `pages/work/helpers.md` names one only for who wrote nothing down, and gives way to them.
 - **A program is known by its number and its start time.** Windows gives an ended program's number to another, and a reviewer once
   closed the person's browser by it.
 - **Only what is shown to be the work folder's own is deleted.** A test lost a `2024-taxes` folder that only stood beside one.

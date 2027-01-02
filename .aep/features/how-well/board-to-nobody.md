@@ -1,7 +1,7 @@
 ---
 iteration: i5
-proof: `tests/board.test.mjs "the page tells of a change by itself, to this computer and to nobody else"`, `tests/board.test.mjs "a title from a file is text on the page, never markup, and nothing is loaded from elsewhere"`
+proof: a request under another name, from a strange page or of another kind was refused; a title with a script in it stood there as text; after a look at an invented project Git saw nothing new in it, 2027-01-02. What it asks outside was read in the program
 ---
 # The board answers this computer alone, and writes nothing into the project
 
-It loads nothing from elsewhere. It asks GitHub for the state of pull requests only. Which chats are open it notes under `~/.aep/state/board/`.
+It loads nothing from elsewhere. It asks two things outside: GitHub for the state of pull requests, and an address that a card wants tried whether it may be shown beside the cards. Which chats are open it notes under `~/.aep/state/board/`.

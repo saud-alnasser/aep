@@ -40,4 +40,4 @@
 
 ## next
 
-- The whole check here and on GitHub, then the person's yes for the release.
+- Nothing. It is in main as 8d58e664 (pull request 118), released as 6.3.4 on 2027-01-02 with the person's yes.

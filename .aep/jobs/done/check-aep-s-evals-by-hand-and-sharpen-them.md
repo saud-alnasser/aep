@@ -1,4 +1,4 @@
-# AEP's own evals, checked by hand
+# Our evals, checked by hand
 
 ## goal
 
@@ -41,4 +41,4 @@ The person, 2027-01-02: check AEP's evals by hand and precisely, hold them again
 
 ## next
 
-- The person's yes, then into main. Nothing here is installed.
+- Nothing. It is in main as 59e6eb47 (pull request 119) since 2027-01-02. Nothing here is installed.

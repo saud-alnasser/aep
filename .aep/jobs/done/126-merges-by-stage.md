@@ -1,4 +1,4 @@
-# Merges ask by stage and users
+# Merges by stage and users
 
 ## goal
 

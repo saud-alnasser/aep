@@ -1,9 +1,9 @@
-# The play button opens the app once
+# The play button opens once
 
 ## goal
 
 - serves: none
-- release: i6
+- release: 6.3.4
 
 A second press of the play button, on its way while the app comes up, opened it twice. 6.3.3 repaired only part of it: main's check on GitHub failed on that on 2027-01-02.
 
