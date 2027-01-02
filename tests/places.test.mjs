@@ -164,11 +164,12 @@ test('the project\'s own `held` is cleared without a question, and no original g
   const unread = /what it is can't be read here/;
   first(at, unread, 'cd .aep/held && mv $(ls ../../work-photos/*.png) .', 'cd .aep/held && ls ../../work-photos/*.png | xargs -I{} mv {} .', 'tar --remove-files -cf - work-photos > .aep/held/p.tar', 'zip -rm .aep/held/p.zip work-photos', 'find work-photos -name "*.png" -exec sh -c \'mv "$1" .aep/held/\' _ {} \\;');
   for (const line of ['Move-Item work-photos (Join-Path $PWD \'.aep/held\')', '$d = Join-Path (Get-Location) \'.aep/held\'; Move-Item work-photos $d', '$d = (Join-Path . .aep/held); mv work-photos $d', 'Move-Item work-photos (Join-Path (Join-Path $PWD \'.aep\') \'held\')', 'Move-Item -LiteralPath (Resolve-Path work-photos) -Destination .aep/held', '[IO.File]::Move(\'work-photos/a.png\', \'.aep/held/a.png\')', 'gci work-photos | % MoveTo .aep/held']) assert.match(shell(at, line) ?? 'passed', unread, line);
-  first(at, unread, 'cd .aep && mv $(ls ../work-photos/*.png) held/', 'mv work-photos .aep/held2 && mv .aep/held2 .aep/held', 'cd .aep/held && ls ../../work-photos/*.png | while read f; do mv "$f" .; done');
-  passes(at, 'cd .aep/scratch && for f in *.txt; do mv "$f" "${f%.txt}.md"; done', 'cd .aep/scratch && mv $(ls -t *.txt | head -1) last.txt', 'node x.mjs > .aep/scratch/o.txt; mv "$A" "$B"', 'cd .aep/scratch && mv "$NAME" t2.txt', 'cd .aep/scratch && ls | xargs -I{} mv {} ../scratch/', 'mv $(ls *.log) docs/', 'mv "$A" "$B"', 'zip -r p.zip work-photos');
+  first(at, unread, 'cd .aep && mv $(ls ../work-photos/*.png) held/', 'mv work-photos .aep/held2 && mv .aep/held2 .aep/held', 'mv held/b.png pics && mv pics .aep/held/', 'cd .aep/held && ls ../../work-photos/*.png | while read f; do mv "$f" .; done');
+  passes(at, 'mv src/b.mjs "src/$N.mjs"; git commit --dry-run -m "the lock is held longer"', 'mv out.tmp out && mv held.json.tmp held.json', 'cd .aep/scratch && for f in *.txt; do mv "$f" "${f%.txt}.md"; done', 'cd .aep/scratch && mv $(ls -t *.txt | head -1) last.txt', 'node x.mjs > .aep/scratch/o.txt; mv "$A" "$B"', 'cd .aep/scratch && mv "$NAME" t2.txt', 'cd .aep/scratch && ls | xargs -I{} mv {} ../scratch/', 'mv $(ls *.log) docs/', 'mv "$A" "$B"', 'zip -r p.zip work-photos');
   first(at, /original from elsewhere/, 'rm -rf .aep/held/theirs-1', 'rm -rf .aep/held');
   asks(at, 'rm -rf work-photos', 'cp -r work-photos .aep/held/ && rm -rf work-photos', 'rm -rf .aep/notes');
-  for (const line of ['Get-ChildItem .aep/scratch/*.txt | Move-Item -Destination .aep/held', '$d = Join-Path $env:TEMP \'x\'; Remove-Item -Recurse $d', '$s = Join-Path $PWD \'.aep/scratch\'; Move-Item "$s/a.txt" "$s/c.txt"']) assert.equal(shell(at, line), null, line);
+  first(at, back, 'mv work-photos .aep/hel*/');
+  for (const line of ['$n = Get-Date -Format yyyyMMdd; Move-Item .aep/scratch/t.txt ".aep/held/$n-a.txt"', '$f = Get-Item .aep/scratch/t.txt; Move-Item $f .aep/held/', 'Get-ChildItem .aep/scratch/*.txt | Move-Item -Destination .aep/held', '$d = Join-Path $env:TEMP \'x\'; Remove-Item -Recurse $d', '$s = Join-Path $PWD \'.aep/scratch\'; Move-Item "$s/a.txt" "$s/c.txt"']) assert.equal(shell(at, line), null, line);
   assert.match(shell(at, '$v = git describe --tags; git tag v1; git push origin $v') ?? 'passed', /waits for the person/);
   // Its copy is an agent's.
   at.put({ '.aep/held/work-photos/a.png': 'theirs' });
@@ -177,7 +178,9 @@ test('the project\'s own `held` is cleared without a question, and no original g
   fs.symlinkSync(path.join(at.root, 'work-photos'), path.join(at.root, '.aep/held/link'), 'junction');
   asks(at, 'rm .aep/held/link/a.png', 'rm -rf .aep/held/link/*', 'rm -rf .aep/held/link/', 'rm -rf .aep/held/lin*/');
   assert.match(shell(at, 'Get-ChildItem .aep/held/link | Remove-Item -Recurse -Force') ?? 'passed', /waits for the person/);
+  asks(at, 'cmd //c "del /q .aep\\held\\link"');
   // Without the slash only the link goes.
+  assert.equal(shell(at, 'Get-Item .aep/held/link | Remove-Item'), null);
   passes(at, 'rm -rf .aep/held/link');
   fs.symlinkSync(path.join(at.root, 'work-photos'), path.join(at.root, '.aep/scratch/link'), 'junction');
   asks(at, 'rm -rf .aep/scratch/link/', 'rm -rf .aep/scratch/lin*/');
@@ -209,7 +212,8 @@ test('the way out covers all that would be lost, however much', () => {
   at.chat.ran(way);
   const [name] = fs.readdirSync(at.held);
   assert.equal(fs.readdirSync(path.join(at.held, name, 'private')).length, 40);
-  at.put(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`b/${i}.pdf`, 'theirs'])));
-  const many = at.wall('rm b/*.pdf');
+  const other = make(); // a file made while a command of the chat ran would count as the chat's
+  other.put(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`b/${i}.pdf`, 'theirs'])));
+  const many = other.wall('rm b/*.pdf');
   assert.match(many, /all 40/); assert.doesNotMatch(many, /mv "/);
 });
