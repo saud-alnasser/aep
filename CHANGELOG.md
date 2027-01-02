@@ -6,7 +6,8 @@ Repairs, and shorter pages.
 
 - **A file for a try is looked at, not held for how it is named**: by a variable, `$(mktemp)` or `$(pwd)`, or after a `cd` with a pattern. A file that is broken on purpose and
   put back from a copy in the same line passes too, and so does writing the page of a job that AEP just made.
-- **A `cd` that fails or may not run counts both places.** Before, `cd none; rm notes.txt` and `[ -n "$CI" ] && cd src; rm notes.txt` could delete the only copy without a question.
+- **A `cd` that fails or may not run counts both places.** Before, `cd none; rm notes.txt` and `[ -n "$CI" ] && cd src; rm notes.txt` could delete the only copy without a question. So could
+  `mv notes.txt k.txt; rm k.txt`.
 - **Shorter pages.** Where advice comes from no longer stands in what an agent reads. The page on the stage and the one on the finish line say each thing once.
 - **Fewer steps around a job.** A new chat names the very lines that `.aep/project.md` lacks, several wishes in one message are one job, and its work folder goes in one line.
 - The look at a work folder also stops that line where commits are named only in the folder's own log.
