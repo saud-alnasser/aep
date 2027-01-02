@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: `tests/walls.test.mjs "the question names all that would be lost, not only the first"`
+proof: on an invented project with unsaved work some sixty lines that would delete or write over it were held, each name in the question, also after a `cd` that fails, in a loop, in a shell inside and after a move; beside them some thirty harmless ones passed, 2027-01-02
 ---
 # What can't be taken back waits for your yes
 
