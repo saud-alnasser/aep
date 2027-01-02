@@ -12,6 +12,7 @@ import { named } from '../../lib/check.mjs';
 import { all as lines, early, inWords as stands, outside, own } from '../../lib/finish.mjs';
 import { fives } from '../../lib/look.mjs';
 import { inWords, rule } from '../../lib/merge.mjs';
+import { clear } from '../../lib/kept.mjs';
 import { newer } from '../../lib/newer.mjs';
 import { due } from '../../lib/feed.mjs';
 import { jobPage, key, openJobs } from '../../lib/record.mjs';
@@ -152,6 +153,7 @@ function started(root, input, five) {
   if (five || input.hook_event_name === 'SubagentStart') return job(root, input, five);
   const its = project(root);
   maybe(() => { if (its) keepOut(its); });
+  maybe(() => clear(root));
   return [maybe(() => room(root)), maybe(() => its && finished(its)), job(root, input, five)].filter(Boolean).join('\n\n');
 }
 

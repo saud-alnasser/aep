@@ -47,12 +47,14 @@ export function toy({ address = 'ana/shop', files = {} } = {}) {
     const its = run('claude/hooks/wall.mjs', { hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input ?? { command }, tool_use_id: 'now', transcript_path: record, cwd });
     if (its.code || its.err) throw new Error(its.err);
     const said = its.out ? JSON.parse(its.out).hookSpecificOutput : null;
-    if (said?.additionalContext) throw new Error(said.additionalContext);
+    wall.kept = said?.additionalContext ?? null;
     return said?.permissionDecisionReason ?? null;
   };
+  /** A command that runs, for real, after the wall looked: what the agent was told of what was kept, or null. */
+  const lets = (command, more = {}) => { const no = wall(command, more); if (no) throw new Error(`held: ${no}`); const kept = wall.kept; const its = more.tool === 'PowerShell' ? spawnSync('pwsh', ['-NoProfile', '-Command', command], { cwd: more.cwd ?? root, env, encoding: 'utf8' }) : spawnSync('bash', ['-c', command], { cwd: more.cwd ?? root, env, encoding: 'utf8' }); if (its.status) throw new Error(its.stderr); return kept; };
   const start = (what, more = {}) => { const its = run('claude/hooks/start.mjs', { hook_event_name: 'SessionStart', source: 'compact', transcript_path: record, cwd: root, ...more }, [what]); if (its.err || /could not/.test(its.out)) throw new Error(its.err + its.out); return its.out ? JSON.parse(its.out).hookSpecificOutput.additionalContext : ''; };
   const end = (more = {}) => { const its = run('claude/hooks/end.mjs', { hook_event_name: 'Stop', stop_hook_active: false, transcript_path: record, cwd: root, ...more }); if (its.err || its.code) throw new Error(its.err); return its.out ? JSON.parse(its.out) : null; };
-  return { end, top, root, record, env, git, put: (its) => put(its), chat, wall, start, run, away: () => fs.rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
+  /** The chat begins in an hour, so that all that stands there now was there before it. */
+  const old = () => { clock = Date.now() + 3_600_000; fs.writeFileSync(record, ''); chat.person('Please look at the shop.'); };
+  return { end, old, top, root, record, env, git, put: (its) => put(its), chat, wall, lets, start, run, away: () => fs.rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
 }
-/** The question a wall gives the agent for the person. */
-export const question = (no) => /in these words[^"]*"([^"]+)"/.exec(no)[1];

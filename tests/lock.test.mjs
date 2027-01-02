@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { question, toy } from './toy.mjs';
+import { toy } from './toy.mjs';
 
 /** A stand-in for GitHub: it keeps what it is given, and notes each change. */
 const HUB = `import fs from 'node:fs';
@@ -75,11 +75,10 @@ test('putting it on waits for their yes, and so does changing the rules by hand'
   const line = `node setup.mjs --lock "${at.root.replaceAll('\\', '/')}"`;
   assert.equal(at.wall(line), null);
   const no = at.wall(`${line} --put`);
-  assert.match(question(no), /rules of ana\/shop on GitHub/);
+  assert.match(no, /puts rules on ana\/shop on GitHub/);
   assert.match(at.wall('gh api -X PUT repos/ana/shop/rulesets/2 --input x.json'), /AEP held/);
   assert.match(at.wall('gh api -X DELETE repos/ana/shop/branches/main/protection'), /AEP held/);
   assert.equal(at.wall('gh api repos/ana/shop/rulesets'), null);
-  at.chat.agent(question(no));
-  at.chat.person('Yes');
-  assert.equal(at.wall(`${line} --put`), null);
+  at.chat.person('Put the lock on.');
+  assert.equal(at.wall(`${line} --put # ordered: "put the lock on"`), null);
 });

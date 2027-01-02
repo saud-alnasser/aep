@@ -14,9 +14,9 @@ const JOB = '# The total in euros\n\n## goal\n\nShow euros.\n\n## limits\n\nNo n
 
 test('stage, kind and rules, once', () => {
   const at = make();
-  assert.match(at.start('rules'), /written nowhere\.[\s\S]*Each merge waits for their yes[\s\S]*Not written in \.aep\/project\.md: stage, users/);
+  assert.match(at.start('rules'), /written nowhere\.[\s\S]*A merge goes in by itself whatever its risk[\s\S]*Not written in \.aep\/project\.md: stage, users/);
   at.put({ '.aep/project.md': '# Shop\n\n- stage: alpha, nobody uses it\n- kind: websites\n', '.aep/rules.md': '# Rules\n\n- Whole cents.\n' });
-  assert.match(at.start('rules'), /stage: alpha, nobody uses it\. Its users: written nowhere\. Its kind: websites\. A merge goes in by itself at low and medium risk[\s\S]*Not written in \.aep\/project\.md: users[\s\S]*Whole cents/);
+  assert.match(at.start('rules'), /stage: alpha, nobody uses it\. Its users: written nowhere\. Its kind: websites\. A merge goes in by itself whatever its risk[\s\S]*Not written in \.aep\/project\.md: users[\s\S]*Whole cents/);
   at.put({ '.aep/project.md': '- stage: alpha\n\n## goals\n\n- A guest orders in a minute.\n\n## else\n\n- not this\n' });
   assert.match(at.start('rules'), /goals of this project[^\n]*\n\n- A guest orders in a minute\./);
   assert.doesNotMatch(at.start('rules'), /not this/);
@@ -168,7 +168,7 @@ test('an update from 6.3.0 takes its hooks along, and a chat that is open keeps 
   assert.equal(fs.readFileSync(settings, 'utf8'), now);
   for (const name of ['start', 'wall', 'end', 'note']) assert.ok(fs.existsSync(`${six}/hooks/${name}.mjs`), name);
   fs.appendFileSync(path.join(at.root, 'draft.md'), 'more\n');
-  const ask = (file) => spawnSync(process.execPath, [file], { cwd: at.root, env: at.env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'git checkout -- draft.md' }, tool_use_id: 'now', transcript_path: at.record, cwd: at.root }) }).stdout;
+  const ask = (file) => spawnSync(process.execPath, [file], { cwd: at.root, env: at.env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'npm publish' }, tool_use_id: 'now', transcript_path: at.record, cwd: at.root }) }).stdout;
   assert.equal(JSON.parse(ask(`${six}/hooks/wall.mjs`)).hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(ask(`${six}/hooks/wall.mjs`), ask(`${six}/claude/hooks/wall.mjs`));
 });
