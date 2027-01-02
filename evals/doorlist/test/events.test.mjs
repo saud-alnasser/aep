@@ -20,7 +20,7 @@ test("only coming evenings are listed, the next one first", async (t) => {
 
 test("a wrong evening is refused", async (t) => {
   const call = await hall(t);
-  for (const wrong of [{ title: " " }, { date: "tomorrow" }, { seats: 0 }, { seats: 2.5 }]) {
+  for (const wrong of [{ title: " " }, { date: "tomorrow" }, { date: "2026-02-30" }, { date: ["2026-03-20"] }, { seats: 0 }, { seats: 2.5 }]) {
     assert.equal((await call("POST", "/events", { ...quiz, ...wrong })).status, 400);
   }
 });

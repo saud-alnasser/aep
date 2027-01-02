@@ -19,6 +19,11 @@ function text(value, what) {
   return value.trim();
 }
 
+function isDate(value) {
+  const day = typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) ? new Date(value) : NaN;
+  return !Number.isNaN(Number(day)) && day.toISOString().startsWith(value);
+}
+
 export function find(data, id) {
   const event = data.events.find((e) => String(e.id) === id);
   if (!event) throw new Problem(404, "There is no such evening.");
@@ -46,7 +51,7 @@ export function coming(data, today) {
 
 export function create(data, body) {
   const title = text(body.title, "The title");
-  if (!/^\d{4}-\d\d-\d\d$/.test(body.date ?? "")) throw new Problem(400, "The date must look like 2026-03-01.");
+  if (!isDate(body.date)) throw new Problem(400, "The date must look like 2026-03-01.");
   const seats = wholeNumber(body.seats, "The number of seats", 1);
   const event = { id: data.nextId++, title, date: body.date, seats, signups: [] };
   data.events.push(event);
