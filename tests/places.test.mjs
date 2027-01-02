@@ -1,5 +1,5 @@
 // `scratch`, `worktrees` and `held` are the agent's own to clear; what was moved in from elsewhere is not.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';

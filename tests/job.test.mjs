@@ -1,5 +1,5 @@
 // Every piece of work gets its job: made in one step, in the iteration in work, and missed by nobody. All invented.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';

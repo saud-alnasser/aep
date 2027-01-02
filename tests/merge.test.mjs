@@ -1,5 +1,5 @@
 // Who decides about a merge: whose project it is, its stage, its users, the risk, and what brings main to people. All invented.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { spawnSync } from 'node:child_process';

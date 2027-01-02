@@ -1,5 +1,5 @@
 // Work folders: what is only there is named, and nothing is ever removed. All in invented projects.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

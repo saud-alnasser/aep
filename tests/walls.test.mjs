@@ -1,4 +1,4 @@
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -280,7 +280,7 @@ test('outside a project the name of a folder proves nothing', () => {
   for (const name of ['TEMP', 'TMP', 'TMPDIR']) at.env[name] = path.join(at.top, 'passing');
   fs.mkdirSync(at.env.TEMP);
   for (const name of ['build/plan.txt', 'out/2025/tax.txt', 'target/a.txt', 'tmp/a.txt']) { const file = path.join(at.env.HOME, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, 'theirs\n'); }
-  keeps(at, 'rm -rf ~/build', 'rm -rf ~/out/2025', 'rm ~/tmp/a.txt'); passes(at, 'rm -rf ~/target');
+  keeps(at, 'rm -rf ~/build', 'rm -rf ~/out/2025', 'rm ~/tmp/a.txt', 'rm -rf ~/target');
   // Inside one, only what lies below its root counts.
   const inner = path.join(at.env.HOME, 'build/shop');
   fs.cpSync(at.root, inner, { recursive: true });
