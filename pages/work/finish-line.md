@@ -3,8 +3,6 @@ when: a product or work of several jobs begins, or has `.aep/finish.md`: a wish,
 ---
 # The finish line
 
-**How sure:** the parts are what teams that ship with agents report; the whole is ours, tried on invented projects only.
-
 This page says what is true at the end, never how you work or in how many jobs. These pages hold it, each
 fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/features.md`:
 

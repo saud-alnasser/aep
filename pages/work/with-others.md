@@ -3,8 +3,6 @@ when: other people change the project too, or something of it goes onto a board,
 ---
 # A project that several people change
 
-**How sure:** practice of teams on GitHub, and ours tried on an invented team only.
-
 The project belongs to someone else: `work/someone-elses-project.md`, and nothing of this page.
 
 ## Who uses AEP there

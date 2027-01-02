@@ -3,8 +3,6 @@ when: data about people is stored, shown, sent, exported or deleted
 ---
 # People's data
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 - Keep only what the product needs, and say for each thing until when. What is not there cannot leak.
 - Logs, error reports, addresses of pages and messages to other services hold none of it.
 - What goes to a service outside, a model included: the person decides that, not the agent.

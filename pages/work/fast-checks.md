@@ -3,8 +3,6 @@ when: something is slow or to be made faster, the product itself, its tests, a b
 ---
 # Fast checks
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 **Aim for four times faster, with the same tests and no extra cost.** It is an aim: say how
 far you came, and stop where the next step costs more than it saves. Fewer tests, skipped
 ones, weaker ones or a paid plan are no gain.

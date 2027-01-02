@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Libraries, services and commands
 
 - **Way:** agree it first.
-- **How sure:** widely shared.
 
 ## First
 
@@ -29,9 +28,3 @@ The public part only: names, examples, what an error says. That is what the pers
 ## Try it in seconds
 
 One small example for each thing it offers, run as a test. For a command: its output compared with what it printed before. For a service: a local copy with invented data. Before a release: installed from the package into an empty project.
-
-## Sources
-
-- [What a version number promises](https://semver.org/)
-- [Hyrum's law](https://www.hyrumslaw.com/)
-- [A call that can be repeated](https://docs.stripe.com/api/idempotent_requests)

@@ -3,8 +3,6 @@ when: the project belongs to someone else: a job there begins, its rules are rea
 ---
 # Someone else's project
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 Their rules lead for all they see, and the person works there as well as in a project of their own. **Nothing of AEP goes into
 their files, branches or texts.**
 

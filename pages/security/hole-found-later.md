@@ -3,8 +3,6 @@ when: a security hole or a leaked key turns up in something that is already out
 ---
 # A hole found later
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 Tell the person at once, alone, in three lines: what somebody can do with it,
 who is touched, what you would do now. Nothing goes into a public issue, commit
 message or branch name before the repair is out.

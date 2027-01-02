@@ -3,8 +3,6 @@ when: a project that already does something gets its first finish line, moves up
 ---
 # A project that is already on its way
 
-**How sure:** tried on invented projects only.
-
 When this is done it looks as if it had begun with a finish line. Its stage, its goals and its users stay as they
 are. One job, and its product isn't changed by it. It can stop after every area and every document and go on another day: its page
 says which are done, and each is committed. It is the same from version 5, after its move (`node <AEP>/setup.mjs --from-5 <project>`), and from an early 6.

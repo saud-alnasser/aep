@@ -3,8 +3,6 @@ when: sign-in, sessions, roles or who may see and do what is built or changed
 ---
 # Sign-in and permissions
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 Use the framework's or a service's own sign-in. One's own is a last resort.
 
 - **Every request is checked on the server,** also where the button is hidden. Ask two things: who is it, and may this one do this to this very thing?

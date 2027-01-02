@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Bots, and anything on someone's platform
 
 - **Way:** watch it run.
-- **How sure:** the platforms' own rules; read the ones of this platform now, they change.
 
 ## First
 
@@ -31,10 +30,3 @@ What it may do, and what it says to people, word for word. After it is live: its
 ## Try it in seconds
 
 One recorded event in, the answer out. Then the same event twice, a refused call, and a restart between the two.
-
-## Sources
-
-- [Discord: limits are read, not written in](https://docs.discord.com/developers/topics/rate-limits)
-- [Discord: an answer within three seconds](https://docs.discord.com/developers/interactions/receiving-and-responding)
-- [Stripe: events that come twice, out of order or forged](https://docs.stripe.com/webhooks)
-- [Slack: a workspace of its own to try things](https://docs.slack.dev/tools/developer-sandboxes)

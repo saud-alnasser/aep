@@ -3,8 +3,6 @@ when: the stage, the users or the goals of a project are set, moved or unclear, 
 ---
 # How far along it is
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 A way of working says how you find out if something is right. The stage says what a mistake would cost, and whom.
 
 - **Pre-alpha,** an early try-out. Who is there: the person. Change anything, throw code away, show something soon. Leave out: support for old versions, settings for later, most tests. Proof: it starts, and they tried it.

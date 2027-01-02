@@ -3,8 +3,6 @@ when: a file or a tool's output needs a place, a work folder is made or removed,
 ---
 # Files and disk
 
-**How sure:** the program that looks was tried on made-up projects; the page not yet in a job.
-
 **One place for each kind, and nothing outside the project:** not at the top of a drive, on the
 desktop or in another project.
 
