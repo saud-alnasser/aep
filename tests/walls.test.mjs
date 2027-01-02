@@ -527,6 +527,61 @@ test('not held for nothing', () => {
   passes(at, 'git branch -D fix');
 });
 
+test('a try file named by a variable, or after a cd, is looked at and not held for its name', () => {
+  const at = make({ files: { 'wt-one/b.md': 'b\n' } });
+  at.git('checkout', '-qb', 'work');
+  at.put({ 'mine.txt': 'theirs\n', 'notes/a.txt': 'theirs\n', 'two-a/x.txt': 'theirs\n', 'two-b/y.txt': 'theirs\n', 'data/made.json': 'theirs\n' });
+  passes(at, 'export A=0 F=$(mktemp -u); node s.mjs > ../out.txt & rm -f ../out.txt "$F"', 'F=$(mktemp -u).json; rm -f $F', 'D=$(cygpath -m "$(mktemp -d)"); rm -rf "$D"', 'D=$(mktemp -d); rm -rf "$(cygpath -m $D)/d.json"',
+    'F="$(pwd -W)/try.json"; echo x > "$F"; rm -f "$F"', 'rm -f "$PWD/try.json"', 'W="$(git rev-parse --show-toplevel)"; cd src; rm -f "$W/try.json"', 'cd wt-*; echo x > out.tmp; rm out.tmp', 'cd wt-* && F=$PWD/out.txt && rm $F', 'mkdir new && cd new && touch mine.txt && rm mine.txt');
+  // The same names, where somebody's only copy lies there.
+  holds(at, 'F="$(pwd -W)/mine.txt"; rm -f "$F"', 'rm -f "$PWD/mine.txt"', 'rm $(cygpath -m mine.txt)', 'cd src; rm -f "$(git rev-parse --show-toplevel)/mine.txt"', 'cd note*; rm a.txt', 'cd note* && rm -f $PWD/a.txt', 'F=$(cat name); rm $F', 'F=a; F=$(cat name); rm $F',
+    // A `cd` that fails, and the line goes on where it stood.
+    'cd none; rm mine.txt', 'cd wt-*; rm mine.txt', 'cd wt-* && npm test; rm mine.txt', 'cd none || rm mine.txt', 'cd none; git clean -fd', 'cd two-*; rm x.txt', 'cd none; cd ..; rm shop/mine.txt; rm mine.txt',
+    // Or that never runs, in a part of the line that may not.
+    'cd note* && npm test && cd ..; rm -f a.txt', 'cd notes && npm test && cd ..; rm -f a.txt', '[ -n "$CI" ] && cd src; rm -f mine.txt', '[ -n "$CI" ] && cd src; rm -f "$PWD/mine.txt"', '[ -n "$CI" ] || cd src && rm -f mine.txt', 'if [ -n "$CI" ]; then cd src; fi; rm -f "$(pwd)/mine.txt"', 'if [ -n "$CI" ]; then cd src; else rm mine.txt; fi',
+    'for d in src notes; do (cd $d && rm -f "$(pwd)/a.txt"); done', 'for d in src notes; do cd $d; rm -f a.txt; cd ..; done', 'for d in */; do (cd "$d" && rm -f a.txt); done', 'cd src; for i in 1 2; do rm -f "$PWD/mine.txt"; cd ..; done', 'cd src; for i in 1 2; do rm -f mine.txt; cd ..; done', 'up() { cd ..; }; cd src; up; rm -f "$PWD/mine.txt"',
+    'cd src & rm -f "$PWD/mine.txt"', 'cd package.json; rm -f mine.txt', 'cd src; cd none; cd -; rm -f mine.txt', 'pushd src && npm test && popd; rm -f "$PWD/mine.txt"', '[ -n "$CI" ] && pushd src; rm -f mine.txt', 'cd note* && npm test && cd ..; echo x > a.txt',
+    // And a name that got another value since, or may have.
+    'F=mine.txt; [ -n "$X" ] && F=$(mktemp -u); rm -f "$F"', 'F=mine.txt; if [ -n "$X" ]; then F=$(mktemp -u); fi; rm -f "$F"', 'F=mine.txt; (F=$(mktemp -u)); rm -f "$F"', 'F=$PWD/out.txt; F=`cat name`; rm -f $F', 'F=$PWD/out.txt; read F < name; rm -f $F', 'F=$PWD/out.txt; read -r F < name; rm -f $F', 'F=out; F+=$(cat name); rm -f $F', 'F=$(mktemp -u); for i in 1 2; do rm -f "$F"; F=mine.txt; done',
+    'F=mine.txt; F=out.txt node gen.mjs; echo x > "$F"', 'F=mine.txt; F=out.txt node gen.mjs; rm -f "$F"', 'export F=mine.txt; F=out.txt npm test; rm $F', 'F=mine.txt; case "$1" in a) F=$(mktemp -u);; esac; rm -f "$F"', 'F="$PWD/try.json $PWD/mine.txt"; rm -f $F', 'F="try.json mine.txt"; rm -f $F', 'F=$PWD/out.txt; while IFS= read -r F; do rm -f "$F"; done < name',
+    'save() { rm -f "$PWD/a.txt"; }; cd notes; save', 'save() { rm -f a.txt; }; cd notes; save', 'F=$PWD/out.txt; save() { rm -f "$F"; }; F=mine.txt; save', 'F=$PWD/out.txt; . ./env.sh; rm -f "$F"',
+    // A shell that the line starts stands where the line does.
+    'cd note*; bash -c "rm mine.txt"', 'cd none; bash -c "echo x > mine.txt"', '[ -n "$CI" ] && cd src; bash -c "rm mine.txt"', 'cd note* && npm test && cd ..; eval "rm a.txt"',
+    'bash -c \'cd notes && rm -f "$PWD/a.txt"\'', 'bash -c \'cd notes && rm -f "$(pwd)/a.txt"\'', 'bash -c \'for d in src notes; do cd $d; rm -f $PWD/a.txt; cd ..; done\'', '(cd note*; case "$Y" in a) ls;; esac; rm a.txt)', 'set -e; npm test; set +e; cd none; rm mine.txt', '(set -e; npm test); cd none; rm mine.txt', 'cd none || return 1; rm mine.txt', 'cd $(mktemp -u); rm mine.txt', 'F=$(mktemp -u); . ./env.sh; rm -f "$F"', 'F=$(mktemp -u); eval "$X"; rm -f "$F"', 'D="src notes"; for d in $D; do rm -f $d/a.txt; done');
+  passes(at, 'cd src && npm test; cd ..; rm -f "$PWD/try.json"', 'cd src && echo x > try.json && rm "$PWD/try.json"', 'for d in src notes; do (cd $d && npm test); done; rm -f try.json', '(cd note* && npm test); echo x > "$PWD/a.txt"',
+    // A new place to try something in, and a line that stops where the `cd` failed.
+    'D=$(mktemp -d)\ncd "$D"\ngit init -q\ngit reset --hard', 'cd $(mktemp -d); git init -q; git clean -fd', 'mkdir -p ../try\ncd ../try\ngit init -q\ngit checkout .', 'mkdir new; cd new; echo x > mine.txt', 'cd none || exit 1; echo x > mine.txt', 'set -e\ncd none\necho x > mine.txt', 'cd src 2>/dev/null; echo x > mine.txt', 'pushd src >/dev/null; echo x > mine.txt', 'grep -rn x . ; rm -f "$PWD/try.json"');
+  assert.match(at.wall('F=$(cat name); rm $F'), /would delete \$F,/);
+});
+
+test('a file put back from a copy that the line took just before loses nothing', () => {
+  const at = make();
+  at.put({ 'src/total.mjs': 'theirs\n', 'old.bak': 'older\n', 'tpl/total.mjs': 'x\n', 'bak/b.txt': 'x\n', 'dist/b.txt': 'x\n' });
+  passes(at, 'cp src/total.mjs ../v.bak; sed -i s/t/x/ src/total.mjs; npm test; cp ../v.bak src/total.mjs; rm ../v.bak', 'F=src/total.mjs; cp $F keep.mjs\nsed -i s/t/x/ $F\nmv keep.mjs $F', 'cp src/total.mjs notes.d; cp notes.d src/total.mjs');
+  holds(at, 'cp old.bak src/total.mjs', 'cp src/total.mjs old.bak; cp old.bak src/total.mjs', 'cp src/total.mjs k; echo x > k; cp k src/total.mjs', 'cp src/total.mjs k; cp package.json src/total.mjs', 'cp package.json k; cp k src/total.mjs', 'cp -n src/total.mjs k; cp k src/total.mjs', 'cd none; cp src/total.mjs k; cp k src/total.mjs',
+    // Something in between writes where the copy lies, without its name.
+    'cp src/total.mjs bak/; cp -r tpl/. bak/; cp bak/total.mjs src/total.mjs', 'cp src/total.mjs bak/; cp tpl/* bak/; cp bak/total.mjs src/total.mjs', 'cp src/total.mjs k.bak; for f in *.bak; do echo x > $f; done; cp k.bak src/total.mjs', 'cp src/total.mjs bak/; cp $X bak; cp bak/total.mjs src/total.mjs', 'cp src/total.mjs bak/; (cd bak && git checkout .); cp bak/total.mjs src/total.mjs',
+    ...['find tpl -name "*.mjs" -exec cp {} bak \\;', 'cp --target-directory=bak tpl/*', 'tar xf t.tar --directory=bak', '7z x t.zip -obak -y', 'sed -i s/a/b/ bak/*', 'node gen.mjs --out=bak', 'cat tpl/total.mjs > bak/*'].map((one) => `cp src/total.mjs bak/; ${one}; cp bak/total.mjs src/total.mjs`),
+    'sync() { cp tpl/* bak; }; cp src/total.mjs bak/; sync; cp bak/total.mjs src/total.mjs', 'cp src/total.mjs ../k; cd "$X"; cp ../k src/total.mjs',
+    'cp src/total.mjs dist/; npm run build; cp dist/total.mjs src/total.mjs', 'cp src/total.mjs bak/; (cd bak; node ../gen.mjs); cp bak/total.mjs src/total.mjs', 'cp src/total.mjs bak/; npx prettier --write .; cp bak/total.mjs src/total.mjs', 'cp src/total.mjs c.bak; python3 - <<E\nopen("c.bak","w").write("x")\nE\ncp c.bak src/total.mjs');
+});
+
+test('the page that the job\'s program just made is this chat\'s own', () => {
+  const at = make();
+  at.git('checkout', '-qb', 'work');
+  at.put({ '.aep/project.md': '- format: 1\n', '.aep/jobs/done/older.md': '# older\n' });
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); // so that the folder is plainly older than the command
+  at.chat.ran(`node "${path.join(HERE, 'lib/job.mjs').replaceAll('\\', '/')}" "Show what we had" --here`);
+  passes(at, 'cat > .aep/jobs/show-what-we-had.md <<E\n# Show what we had\nE');
+  at.put({ '.aep/jobs/show-it.md': '# theirs\n' });
+  holds(at, 'echo x > .aep/jobs/show-it.md');
+  const file = path.join(at.root, '.aep/jobs/show-what-we-had.md');
+  fs.appendFileSync(file, 'a line of theirs\n');
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(file, later, later);
+  holds(at, 'echo x > .aep/jobs/show-what-we-had.md');
+});
+
 test('a submodule\'s own filter is not started', () => {
   const at = make();
   const mark = path.join(at.top, 'started').replace(/\\/g, '/');
