@@ -22,7 +22,7 @@ AEP works the same on the computer that somebody else has.
 - **The page on fast checks names two traps**: a skipped job counts as passed, and each job is billed by the full minute (#106)
 - A docs site with guides and a worked example, and a place where strangers find AEP (#83)
 - A try with another tool than Claude Code, before the README says that it works
-- An eval of AEP against the version before, more than one run of each: against none it ran once, on 2027-01-02
+- **An eval of AEP against the version before, several runs of each**: against no AEP it ran once, on 2027-01-02
 
 ## someday
 
