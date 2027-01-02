@@ -411,15 +411,44 @@ const copies = (at) => { const held = path.join(at.env.AEP_HOME, 'held'); return
 
 test('a copy stays as it was, whatever becomes of the file', () => {
   const at = make();
-  at.put({ 'private/a.txt': 'first\n', 'private/b.txt': 'second\n', 'private/c.txt': 'third\n', 'new/c.txt': 'other\n' });
+  at.put({ 'private/a.txt': 'first\n', 'private/b.txt': 'second\n', 'private/c.txt': 'third\n', 'new/c.txt': 'another\n' });
   at.lets('mv private/a.txt .aep/scratch/a.txt && echo changed > .aep/scratch/a.txt'.replace('mv', 'mkdir -p .aep/scratch && mv'));
   assert.equal(copies(at)['a.txt'], 'first\n');
   at.lets('echo changed > private/b.txt; rm private/b.txt');
   assert.equal(copies(at)['b.txt'], 'second\n');
   if (process.platform !== 'win32') return;
   keeps(at, 'robocopy new private //MIR'); spawnSync('robocopy', ['new', 'private', '/MIR'], { cwd: at.root });
-  assert.equal(fs.readFileSync(path.join(at.root, 'private/c.txt'), 'utf8'), 'other\n');
+  assert.equal(fs.readFileSync(path.join(at.root, 'private/c.txt'), 'utf8'), 'another\n');
   assert.equal(copies(at)['c.txt'], 'third\n');
+});
+
+test('what is copied over other files is looked at, each by its name', () => {
+  const fresh = () => { const at = make({ files: { 'docs/a.txt': 'saved\n' } }); at.put({ 'private/a.txt': 'first\n', 'private/b/c.txt': 'deep\n', 'private/alone.txt': 'alone\n', 'new/a.txt': 'other\n', 'new/b/c.txt': 'other\n' }); return at; };
+  const windows = process.platform === 'win32' ? [['robocopy new private //E'], ['robocopy new private /E', { tool: 'PowerShell' }], ['robocopy //MIR new private'], ['Copy-Item new/* private -Recurse', { tool: 'PowerShell' }]] : [];
+  for (const [line, more] of [['cp -r new/* private/'], ['cp -r new/. private'], ['rsync -a new/ private/'], ...windows]) {
+    const at = fresh(); assert.equal(at.wall(line, more), null, line);
+    const its = copies(at); assert.deepEqual([its['a.txt'], its['c.txt']], ['first\n', 'deep\n'], line);
+    assert.equal('alone.txt' in its, /MIR/.test(line), line);
+  }
+  const at = fresh(); passes(at, 'cp new/a.txt docs/', 'cp -r new docs/', 'cp -rn new/. private', 'cp -r new/. elsewhere');
+  at.put({ 'docs/a.txt': 'unsaved\n' }); at.lets('git mv -f package.json docs/a.txt'); assert.equal(copies(at)['a.txt'], 'unsaved\n');
+});
+
+test('a line that names a file twice, a link inside, and a great many files', () => {
+  const at = make(); at.put({ 'private/b.txt': 'second\n', 'other/x.txt': 'x\n' });
+  fs.symlinkSync(path.join(at.root, 'other'), path.join(at.root, 'private/j'), 'junction');
+  at.lets('rm -rf private && mkdir private && echo x > private/b.txt');
+  assert.equal(copies(at)['b.txt'], 'second\n'); assert.match(copies(at)['j.link'], /other/);
+  for (let i = 0; i < 2_010; i += 1) at.put({ [`private/many/${i}`]: 'x' });
+  assert.match(at.wall('mv private/many .aep/scratch/many'), /too large to keep a copy/); // each would have to be written a second time
+  keeps(at, 'rm -rf private/many');
+});
+
+test('commits that no branch has go with no work folder', () => {
+  const at = make(); at.git('worktree', 'add', '-q', '--detach', '../wt'); at.git('-C', '../wt', 'commit', '-q', '--allow-empty', '-m', 'alone');
+  at.lets('git worktree remove ../wt');
+  assert.equal(at.git('for-each-ref', '--format=%(subject)', 'refs/aep/kept'), 'alone');
+  for (const name of ['feat/🚀', 'v1.✨']) { at.git('branch', name); at.git('checkout', '-q', name); at.git('commit', '-q', '--allow-empty', '-m', name); at.git('checkout', '-q', 'main'); keeps(at, `git branch -D ${name}`); }
 });
 
 test('what came after the chat began is kept and named as well', () => {
@@ -444,6 +473,9 @@ test('names of branches in any writing are kept, each under its own', () => {
 });
 
 test('an older stash is kept too where the line makes one first', () => {
+  const two = make(); for (const text of ['one', 'two']) { two.put({ 'src/total.mjs': `${text}\n` }); two.git('stash'); }
+  two.lets('git stash drop; git stash drop');
+  assert.equal(two.git('for-each-ref', '--format=%(objectname)', 'refs/aep/kept').split('\n').length, 2);
   for (const [line, changed] of [['git stash && git stash clear', true], ['git stash; git stash clear', false], ['git stash; git stash drop', false], ['git stash; git stash drop 1', true]]) {
     const at = make(); at.put({ 'src/total.mjs': 'older\n' }); at.git('stash');
     if (changed) at.put({ 'src/total.mjs': 'newer\n' });
