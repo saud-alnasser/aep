@@ -12,8 +12,7 @@ Repairs only.
 - A finished job says when its project's Board in Claude is missing or older than AEP, so that it is put up or renewed right after an upgrade.
 - The play button of the board opens your app once, also when a second press is on its way just as the app comes up.
 - The look at a work folder before it goes no longer breaks off when another chat ends at that moment.
-- Work that an agent set aside in a project, under `.aep/held/work-…`, goes without a question, like that in `~/.aep/held`. `rmdir` of a shell is never stopped: it takes only an empty
-  folder. And the way out that a stop names covers all files, not the first twelve.
+- `rmdir` of a shell is no longer stopped: it takes only an empty folder. And the way out that a stop names covers all files, not the first twelve.
 
 ## 6.3.3
 

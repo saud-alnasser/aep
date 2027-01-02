@@ -11,7 +11,7 @@
 4. The Board is set up or renewed when an upgrade of AEP comes into a project.
 5. A press of the play button opens the app once.
 6. `leftovers.mjs` doesn't break off where another chat's file vanishes.
-7. The guard stops no folder of AEP's own work inside a project, and no `rmdir` that can take nothing.
+7. The guard stops no `rmdir` that can take nothing, and the way out it names covers all files.
 
 ## limits
 
@@ -25,7 +25,7 @@
 
 
 - Seen: each of the seven failed in a test with 6.3.3 and passes now. On GitHub 219 of 219 on commit a983b88f; here too, once as it is and once without the chat's variables on few cores.
-- A look with fresh eyes found two gaps, both closed: `cmd`'s `rmdir /s/q` got past, and a rule reworded without certain words went in.
+- A look with fresh eyes found two gaps, both closed: `cmd`'s `rmdir /s/q` got past, and a rule reworded without certain words went in. A second one found two more: the line on `held` below, and PowerShell's `rmdir -Recurse` started from Bash.
 - Not shown: an upgrade in a real project that renews its Board, and a loosening change in a real one. The guard doesn't stop such a merge; the agent is told.
 
 ## decisions
@@ -35,7 +35,7 @@
 
 - 2027-01-02: of changed rules the agent gets every line, not only those with certain words: a first list of words missed "the person decides" and "confirms each payment".
 - 2027-01-02: stage and users written for the first time ask nothing: a trial, an agent with a one-sentence fix, showed a question that nobody needs. A line taken out asks, so that it can't be written anew.
-- 2027-01-02: of 7 only folders named `work-…` in a project's `.aep/held/` count as AEP's own. Anything else there is asked about.
+- 2027-01-02: work that an agent set aside in a project's own `.aep/held/` still asks. A first repair let `work-…` there go; a second fresh look moved a person's `work-photos` in and deleted it without a question. The page on files now says that `held` stands only in `~/.aep`.
 
 ## next
 

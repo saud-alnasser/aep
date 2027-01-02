@@ -171,6 +171,7 @@ test('a change that loosens what waits for a yes asks, whatever its risk and whe
   for (const [name, was, now] of [
     ['stage and users for the first time', '- check: a\n', '- check: a\n- stage: beta\n- users: none\n'],
     ['stricter', '- stage: beta\n- users: none\n', '- stage: production\n- users: none\n- auto-merge: low\n'],
+    ['a line taken out that said nobody', '- stage: beta\n- users: none\n', '- stage: beta\n'],
     ['another line', '- stage: beta\n- users: none\n', '- users: none\n- stage: beta since 2027-01-02\n- try: a.html\n'],
   ]) assert.match(page(was, now).says('low'), /^goes in$/, name);
   // Not committed yet, and the change of another that came into main meanwhile.

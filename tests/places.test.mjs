@@ -150,17 +150,10 @@ test('a yes of somebody who was asked too often is a yes, and no more than one',
   asks(at, 'rm -rf .', 'npm publish');
 });
 
-test('work set aside inside the project goes like that in ~/.aep, and only under its name', () => {
+test('a folder that is called like one of AEP\'s is none: a project has no `held`', () => {
   const at = make();
-  const H = '.aep/held/work-20270102-job';
-  at.put({ 'private/thesis.pdf': 'theirs', [`${H}/src/total.mjs`]: 'export const total = 1;\n', [`${H}/TestResults/a.trx`]: 'x', '.aep/held/pictures/a.png': 'theirs' });
-  passes(at, `ls .aep/held && rm -rf ${H}`, `mv ${H} ${at.held}/`, `mv ${H} ${at.held}/job`);
-  assert.equal(shell(at, `Remove-Item -Recurse -Force ${H}`), null);
-  // Nothing of the person's comes in there unseen, and what has no such name stays theirs.
-  first(at, /would move[\s\S]*private/, `mv private/thesis.pdf ${H}/`, `mv private .aep/held/work-2`);
-  asks(at, 'rm -rf .aep/held/pictures', 'rm -rf .aep/held', 'rm -rf .aep/held/theirs-1 private', `rm -rf ${H}/../pictures`);
-  fs.symlinkSync(path.join(at.root, 'private'), path.join(at.root, H, 'docs'), 'junction');
-  asks(at, `rm ${H}/docs/thesis.pdf`);
+  at.put({ 'work-photos/a.png': 'theirs', '.aep/held/work-1/thesis.pdf': 'theirs' });
+  asks(at, 'rm -rf .aep/held/work-1', 'rm -rf .aep/held', 'mv work-photos .aep/held/ && rm -rf .aep/held/work-photos .aep/held/work-1');
 });
 
 test('rmdir of a shell takes no folder that holds something', () => {
@@ -168,6 +161,7 @@ test('rmdir of a shell takes no folder that holds something', () => {
   at.put({ 'private/thesis.pdf': 'theirs' });
   passes(at, 'rmdir private', 'cd private && cd .. && rmdir private 2>/dev/null; git status -sb', 'rmdir -p private');
   asks(at, 'cmd /c rmdir /s /q private', 'cmd //c "rmdir /s/q private"', 'cmd //c rmdir /s/q private', 'cmd //c "cd . && rmdir private/s/q"', 'cmd //c "rd /s /q private"', 'rd /s/q private', 'bash -c "cmd /c rmdir /s/q private"');
+  asks(at, 'powershell -NoProfile -Command "rmdir -Recurse -Force private"', 'pwsh -c "rmdir private -Recurse"', 'powershell -NoProfile -Command rmdir -r private', 'bash -c "powershell -c \'rmdir -r private\'"');
   assert.match(shell(at, 'cmd /c rmdir /s/q private') ?? 'passed', /waits for the person/);
   assert.match(shell(at, 'rmdir -Recurse private') ?? 'passed', /waits for the person/);
   assert.match(shell(at, 'rmdir private') ?? 'passed', /waits for the person/);
