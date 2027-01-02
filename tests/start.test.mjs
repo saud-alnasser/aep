@@ -12,9 +12,24 @@ const make = (how) => { const its = toy(how); all.push(its); return its; };
 after(() => all.forEach((one) => one.away()));
 const JOB = '# The total in euros\n\n## goal\n\nShow euros.\n\n## limits\n\nNo new package.\n\n## proof\n\nnpm test\n\n## decisions\n\n- none\n\n## done\n\n- nothing\n\n## next\n\n- write the test\n';
 
+test('a project that their list of projects lacks is named once, until its stage is written, and only where there is a list', () => {
+  const at = make();
+  const list = path.join(at.top, 'home/.aep/projects.md');
+  const line = /Not in \S+projects\.md yet\. Is it the person's own: add `- shop: \S+` there/;
+  assert.doesNotMatch(at.start('rules'), line);
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  fs.writeFileSync(list, '- other: C:/other\n');
+  assert.match(at.start('rules'), line);
+  fs.writeFileSync(list, `- shop: ${at.root}\n`);
+  assert.doesNotMatch(at.start('rules'), line);
+  fs.writeFileSync(list, '- other: C:/other\n');
+  at.put({ '.aep/project.md': '- stage: alpha\n' });
+  assert.doesNotMatch(at.start('rules'), line);
+});
+
 test('stage, kind and rules, once', () => {
   const at = make();
-  assert.match(at.start('rules'), /written nowhere\.[\s\S]*Each merge waits for their yes[\s\S]*Not written in \.aep\/project\.md: stage, users/);
+  assert.match(at.start('rules'), /written nowhere\.[\s\S]*Each merge waits for their yes[\s\S]*Not written in \.aep\/project\.md: stage, users[\s\S]*write `- stage: <[^`]* since <date>` and `- users: <[^`]* since <date>` there, under `- format: 1` in a new file/);
   at.put({ '.aep/project.md': '# Shop\n\n- stage: alpha, nobody uses it\n- kind: websites\n', '.aep/rules.md': '# Rules\n\n- Whole cents.\n' });
   assert.match(at.start('rules'), /stage: alpha, nobody uses it\. Its users: written nowhere\. Its kind: websites\. A merge goes in by itself at low and medium risk[\s\S]*Not written in \.aep\/project\.md: users[\s\S]*Whole cents/);
   at.put({ '.aep/project.md': '- stage: alpha\n\n## goals\n\n- A guest orders in a minute.\n\n## else\n\n- not this\n' });

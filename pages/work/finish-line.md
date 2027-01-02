@@ -11,15 +11,13 @@ fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/fea
   open only what you touch. Nobody keeps a list: `node "<AEP>/lib/finish.mjs" <folder> --features [area]` writes one.
 - `.aep/iterations.md`, a line for each accepted iteration and the version it went out as.
 
-Agents work from these, the notes and the rules, and write no other spec for themselves. A README, a guide or the description of an
-interface is for people: set right in the same change. What lays down from outside what must be built, such as a contract, stays as it is and is
-read when an iteration is planned. A small fix or a try-out touches none of it: its job names the iteration it goes out with, and the Board shows several small ones as one card.
+Agents write no other spec for themselves. A README, a guide or the description of an interface is for people: set right in the same change. What lays down from outside
+what must be built, such as a contract, stays as it is and is read when an iteration is planned. A small fix or a try-out touches none of it: its job names the iteration it goes out with, and the Board shows several small ones as one card.
 
 ## From an idea to an iteration they agreed to
 
-1. **Ask little.** Three questions at a time at most, about who it is for, what they do with it, how it feels
-   and what is out. Only where two answers make clearly different products and you can't find it out,
-   each with what you would do. Technique is yours. The rest you say: "I assumed …".
+1. **Ask** who it is for, what they do with it, how it feels and what is out, where two answers make clearly different
+   products. The rest you say: "I assumed …". What they can't say yet is no stop: let the first piece show it.
 2. **Something to try, early:** the riskiest part, real from start to end. They learn from it what they want,
    and it sets the pattern for the rest. It isn't the size of the product.
 3. **Find what they didn't name.** Go through it as each kind of user, from the first day to the last; look at
@@ -34,14 +32,10 @@ read when an iteration is planned. A small fix or a try-out touches none of it: 
    "Go on" to a part whose lines they have seen is the yes to it, even seen as the rough next one: say what you add, take the likely answer to
    what is open, and build. Only what 1 and 3 have you ask holds it.
 
-**An iteration becomes a version of the product,** the one that really goes out. `becomes:` names it as the product itself
-counts: look at its tags, its releases and where it keeps its number, and go on in that way. It has none yet: `major.minor.patch`. From
-1.0 on a break of what people rely on, or a wholly new stage, moves the first number, something new the middle one, a repair the last. Below 1.0 a
-break or a large step moves the middle one, all else the last. You propose that number, and it is fixed when it is out; the
-iteration's own, 1, 2, 3, never changes. It is to reach another stage: `becomes: 1.3.0, beta`, and `stage:` in `.aep/project.md` moves when it is out. A repair in between has no iteration of its own. What carries no number, such as a report,
+**An iteration becomes a version of the product.** `becomes:` names it as the product itself counts, by its tags, its releases and where it
+keeps its number; it has none yet: `major.minor.patch`. From 1.0 on a break or a wholly new stage moves the first; below it a break or a large step moves the middle one,
+all else the last. You propose it, and it is fixed when it is out; the iteration's own, 1, 2, 3, never changes. It is to reach another stage: `becomes: 1.3.0, beta`, and `stage:` in `.aep/project.md` moves when it is out. A repair in between has no iteration of its own. What carries no number, such as a report,
 leaves the line out. The person may well say "version" for both.
-
-What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
 
 ## While it is built
 

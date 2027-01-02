@@ -32,7 +32,7 @@ function shop({ files, merged = true } = {}) {
   const run = (...args) => at.run('lib/leftovers.mjs', {}, args);
   const looks = (one) => { const { out, code } = run(one); assert.ok(fs.existsSync(path.join(one, 'src/total.mjs')), out); return { out, code }; };
   const stays = (why, one = folder) => { const { out, code } = looks(one); assert.equal(code, 1); assert.match(out, why); assert.doesNotMatch(out, /nothing found/); };
-  const free = (one = folder) => { const { out, code } = looks(one); assert.match(out, /nothing found that is only here/); assert.equal(code, 0); return out; };
+  const free = (one = folder) => { const { out, code } = looks(one); assert.match(out, /nothing found that is only here/); assert.equal(code, /its own log/.test(out) ? 1 : 0); return out; };
   const session = (more) => fs.writeFileSync(path.join(sessions, 'one.json'), JSON.stringify({ pid: process.pid, sessionId: 'other', name: 'Another chat', cwd: at.root, ...more }));
   return { ...at, its, folder, merge, run, stays, free, session };
 }

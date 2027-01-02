@@ -1,5 +1,5 @@
 ---
-when: something opens in a browser: a page, a site, a web product with accounts or data, a front end, CSS, React and its like
+when: a site, a web product or its front end begins, gets a part or behaves in another way; not for a changed text or colour
 checked: 2026-12-28
 ---
 # Websites and web products

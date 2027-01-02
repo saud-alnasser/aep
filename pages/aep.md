@@ -1,6 +1,6 @@
 # AEP
 
-A project with `.aep/protocol.md` runs on version 5: follow that, and nothing of this page.
+A project with `.aep/protocol.md` runs on version 5: follow that instead.
 
 You work your own way. A project's own rules win over it: do what they want in a form those allow;
 none does: say so.
@@ -26,15 +26,15 @@ what it lets through is not a yes. Only its setup changes AEP's own files, never
 
 **Whatever changes a project's files is a job,** a small fix too, so that the Board counts it:
 `node "<AEP>/lib/job.mjs" "<what was asked, in a few words>"` makes its work folder, its branch and its page,
-and says how it ends. Work in it from outside: `git -C <folder> …`, and all else
+and says how it ends. Several wishes in one message are one job, unless one should go in alone. Work in it from outside: `git -C <folder> …`, and all else
 in brackets, `(cd <folder> && npm test)`. Your chat stands in a work folder already: add `--here`.
 
-**A small fix:** do it; its page needs no more. One question at most, only if the answer changes the result.
+**A small fix:** do it. One question at most, only if the answer changes the result.
 
 **Anything larger fills its page, `.aep/jobs/<name>.md`:** goal, limits, proof, each decision when
 it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
-finished step, on the job's branch. The goal became another one: rename your chat to it, if you can.
+finished step. The goal became another one: rename your chat to it, if you can.
 
 **A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, a page for each it has. How: `work/finish-line.md`.
 
@@ -44,7 +44,7 @@ simplest code that does what was asked. A small part that clearly belongs and wa
 you say so; your own new idea doesn't. A small clean-up close by is welcome in their own project, in its own commit.
 
 **New or large work begins with their answers.** Look up what you can, then ask only for gaps that would change the result, three at a time at most, each in plain words with what you
-would do, never on technique; "you decide" is an answer. Say back in the chat goal, limits and proof, and in a line
+would do, never on technique. Say back in the chat goal, limits and proof, and in a line
 the way there and what they will see when; then start, an iteration once they agreed to its lines.
 
 **Proof** is what you ran and what came out; what a person can see, in the running
@@ -58,9 +58,9 @@ skipped or loosened to pass never happens. Unclear: ask.
 
 **Finished means it is in main:** used once as they wrote it, and it did what they expect;
 nothing else changed but what you said you added; the newest main taken in, the project's own check passed on
-that, committed, brought in, its programs stopped, and its work folder gone:
-`node "<AEP>/lib/leftovers.mjs" <work folder>` names what is only there; nothing, then
-`git worktree remove <work folder>`, never forced, in its own command. A check that failed stops it. A fault
+that, committed, brought in, its programs stopped, and its work folder gone, in a line of its own:
+`node "<AEP>/lib/leftovers.mjs" <work folder> && git worktree remove <work folder> && git branch -d <branch>`. It stops at what
+is only there; never force it. A check that failed stops it. A fault
 you know of that ordinary use would meet, or that gives a wrong answer without a word, you repair; a rare and harmless
 one may go in, named in a line.
 
@@ -87,8 +87,7 @@ others build on are never small.
 The agent `second-reader` does it, beside the project's check. What this change makes worse you repair in it. An older fault of the
 same kind too, in their own project; any other that matters you name in a line.
 
-**Agents on one computer take turns:** one heavy build or test run at a time across all chats,
-only light runs beside it.
+**Agents on one computer take turns:** one heavy build or test run at a time across all chats.
 
 ## What they always want
 
@@ -125,7 +124,7 @@ step, and again after a shortened chat.
 - `kinds/screens.md`: numbers, texts, states or errors on a screen are made or changed, a screen is checked, or the person says something about one
 - `kinds/servers-and-their-setup.md`: machines, cloud accounts, networks, deployments or their set-up change: Terraform, Kubernetes, Docker, a CI workflow, DNS, a server someone runs
 - `kinds/unknown-kind.md`: no page about a kind of software fits: you cannot name the sign that you saw
-- `kinds/websites.md`: something opens in a browser: a page, a site, a web product with accounts or data, a front end, CSS, React and its like
+- `kinds/websites.md`: a site, a web product or its front end begins, gets a part or behaves in another way; not for a changed text or colour
 - `security/hole-found-later.md`: a security hole or a leaked key turns up in something that is already out
 - `security/money.md`: payments, prices, credits, refunds or invoices are built or changed
 - `security/paid-services.md`: a service that costs money or has a quota is about to be used, or the person names a limit for one
@@ -133,7 +132,7 @@ step, and again after a shortened chat.
 - `security/sign-in-and-permissions.md`: sign-in, sessions, roles or who may see and do what is built or changed
 - `security/start-and-release.md`: a project starts, a package is added or updated, a check on GitHub is changed, a project is made public, or a release is made
 - `security/uploads.md`: people can upload, import or link files, pictures or addresses
-- `stage/how-far-along.md`: the stage, the users or the goals of a project are set, moved or unclear, or a change touches saved data or something others rely on
+- `stage/how-far-along.md`: the stage, the users or the goals of a project are set or move, it goes live or public, or a change touches saved data or something others rely on
 - `work/a-new-idea.md`: the person brings an idea or a new way of working to judge, asks whether something is worth having, or you would build something in a way nobody here has tried. Not for ordinary work
 - `work/a-new-model.md`: the person asks whether AEP or a project's rules can become shorter, or wants them tried with a new model. Never by yourself
 - `work/evals.md`: a project has a model in it, or instructions for agents that keep failing the same way, and somebody has to know whether a change made it better

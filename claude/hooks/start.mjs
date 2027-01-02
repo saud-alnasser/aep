@@ -14,6 +14,7 @@ import { fives } from '../../lib/look.mjs';
 import { inWords, rule } from '../../lib/merge.mjs';
 import { newer } from '../../lib/newer.mjs';
 import { due } from '../../lib/feed.mjs';
+import { listed, whose } from '../../lib/pages.mjs';
 import { jobPage, key, openJobs } from '../../lib/record.mjs';
 
 const FORMAT = 1; // how the files in .aep/ are to be read; no release of AEP
@@ -33,6 +34,10 @@ function rules(root) {
   const page = read(own(root, 'project.md') ?? '');
   const line = (name) => new RegExp(`^(?:- *)?${name}: *(.+)$`, 'mi').exec(page)?.[1];
   const said = [`This project's stage: ${line('stage') ?? 'written nowhere'}. Its users: ${line('users') ?? 'written nowhere'}. Its kind: ${line('kind') ?? 'written nowhere'}. ${inWords(rule(root))}`];
+  // The chats and the private page know a project by that list, and whose it is the agent judges.
+  const list = path.join(process.env.AEP_HOME ?? path.join(os.homedir(), '.aep'), 'projects.md');
+  const its = whose(root);
+  if (!line('stage') && read(list) && its?.own && !listed().some(([, , folder]) => key(path.resolve(folder)) === key(its.main))) said.push(`Not in ${slashes(list)} yet. Is it the person's own: add \`- ${its.name}: ${slashes(its.main)}\` there at its first job, and say so.`);
   const at = project(root);
   const check = at && named(at);
   if (check || (at && page)) said.push(check ? `Its check before main: ${check}. Run it on the last commit with node "${slashes(path.resolve(import.meta.dirname, '../../lib/check.mjs'))}" <work folder>: a merge or a push to main waits until it passed there.` : 'Its main names no check, so no program stops a merge after a failed one. Found out how it is tested? Write it into .aep/project.md, as `- check: <command>`.');

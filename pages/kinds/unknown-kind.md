@@ -28,7 +28,7 @@ Look for the platform's own pages, two people who really shipped one, someone wh
 
 ## Write one page
 
-About 120 words, in the form of the other pages: its signs in the `when:` line, its way, what comes first, how it fails, what a person looks at, how it is tried in seconds, sources. Its second line says **How sure:** read, not yet tried.
+About 120 words, in the form of the other pages: its signs in the `when:` line, its way, what comes first, how it fails, what a person looks at, how it is tried in seconds. Yours also has its sources, and its second line says **How sure:** read, not yet tried.
 
 Then a second agent, which did not write it, opens every link: does it say that? What stands on one source is marked "one person's view". What no source says goes, or is marked as your judgement. Advice that agents wrote for themselves, unchecked, made results worse in a test.
 

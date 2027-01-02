@@ -8,7 +8,7 @@ checked: 2026-12-28
 
 ## First
 
-- The platform's pages on limits, permissions and what it forbids. One of them can end the idea.
+- The platform's pages on limits, permissions and what it forbids, read now: they change. One of them can end the idea.
 - A place of its own to try it: a test server, a test account, a private world.
 - Events recorded there, to play back without the platform.
 
