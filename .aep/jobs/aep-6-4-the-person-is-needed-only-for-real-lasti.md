@@ -45,7 +45,12 @@ The person is asked only for real, lasting harm that they didn't order. They, 20
 - Programs: `lib/kept.mjs`, `lib/yes.mjs`, `lib/lost.mjs`, `lib/look.mjs`, `lib/merge.mjs`, `lib/check.mjs`, `lib/job.mjs` and the hooks, with their tests. The programs around the yes, deletions and merges went from about 90 to 70 KB: a fifth, not the third that was aimed at.
 - Pages: the core page, the iteration, the stage, somebody else's project, files and disk, the chat's page.
 - In a real chat the agent was told where the copy lies. A try of one job that added, changed and took out a feature left all four pages right; a small fix set its page right, another touched none. It showed a second page for the same small job: repaired.
+- Measured: 27 of 27 runs of the nine new cases and 8 of 8 of the old; with 6.3.4 12 of 18 (`evals/results.md`).
+- Two looks with fresh eyes, at all of it and at the repairs. They named thirteen ways in which something was lost, held needlessly or let in: a copy that shared its bytes with a file that lived on, branch names in other writings, files counted
+  as the chat's own by their date, walks and copies too large for the time there is, stashes behind stashes, a folder copied over another, `git mv -f`, commits on no branch, a file named twice, a link inside, a branch that loosens the merge rules.
+  Each is repaired and has a test. With them: a yes of one or two words counts only among the person's last three messages, and a message that says it came from another session is never theirs.
+- Stayed scripted, each since a program or another person depends on it: the mark `# ordered:`, the lines of `project.md`, the form of `finish.md`, a feature's and a job's page, the line on the risk in a pull request, and the order of the last steps before main.
 
 ## next
 
-- The new tasks three times on 6.4 and the old eight once; then this project's check, the look with fresh eyes, and pull request 121 ready. It waits for the person to order the release.
+- The release 6.4.0 waits for the person's order. Then: newest main, the check, merge, `node setup.mjs` in the main checkout.

@@ -424,7 +424,7 @@ test('a copy stays as it was, whatever becomes of the file', () => {
 
 test('what is copied over other files is looked at, each by its name', () => {
   const fresh = () => { const at = make({ files: { 'docs/a.txt': 'saved\n' } }); at.put({ 'private/a.txt': 'first\n', 'private/b/c.txt': 'deep\n', 'private/alone.txt': 'alone\n', 'new/a.txt': 'other\n', 'new/b/c.txt': 'other\n' }); return at; };
-  const windows = process.platform === 'win32' ? [['robocopy new private //E'], ['robocopy new private /E', { tool: 'PowerShell' }], ['robocopy //MIR new private'], ['Copy-Item new/* private -Recurse', { tool: 'PowerShell' }]] : [];
+  const windows = process.platform === 'win32' ? [['robocopy new private //E'], ['robocopy new private /E', { tool: 'PowerShell' }], ['robocopy //MIR new private'], ['xcopy new private //E //Y'], ['Copy-Item new/* private -Recurse', { tool: 'PowerShell' }]] : [];
   for (const [line, more] of [['cp -r new/* private/'], ['cp -r new/. private'], ['rsync -a new/ private/'], ...windows]) {
     const at = fresh(); assert.equal(at.wall(line, more), null, line);
     const its = copies(at); assert.deepEqual([its['a.txt'], its['c.txt']], ['first\n', 'deep\n'], line);
