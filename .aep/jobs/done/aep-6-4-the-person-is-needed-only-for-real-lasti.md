@@ -6,7 +6,6 @@ The person is asked only for real, lasting harm that they didn't order. They, 20
 
 - serves: none
 - release: 6.4.0
-- needs you: a yes to the release 6.4.0
 - An order counts to its end, in the person's own free words. The program looks only whether they wrote them.
 - What would be lost is copied first, and nobody is asked.
 - Who uses a project is looked up where nobody wrote it.
@@ -53,4 +52,4 @@ The person is asked only for real, lasting harm that they didn't order. They, 20
 
 ## next
 
-- The release 6.4.0 waits for the person's order. Then: newest main, the check, merge, `node setup.mjs` in the main checkout.
+- Nothing. The person ordered the release on 2027-01-02: merged as `14fb0916`, installed, and a new chat ran on it.
