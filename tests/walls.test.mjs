@@ -450,9 +450,12 @@ test('a line that names a file twice, a link inside, and a great many files', ()
 });
 
 test('commits that no branch has go with no work folder', () => {
-  const at = make(); at.git('worktree', 'add', '-q', '--detach', '../wt'); at.git('-C', '../wt', 'commit', '-q', '--allow-empty', '-m', 'alone');
-  at.lets('git worktree remove ../wt');
-  assert.equal(at.git('for-each-ref', '--format=%(subject)', 'refs/aep/kept'), 'alone');
+  for (const line of ['git worktree remove ../wt', 'rm -rf ../wt && git worktree prune']) {
+    const at = make(); at.git('worktree', 'add', '-q', '--detach', '../wt'); at.git('-C', '../wt', 'commit', '-q', '--allow-empty', '-m', 'alone');
+    at.lets(line);
+    assert.equal(at.git('for-each-ref', '--format=%(subject)', 'refs/aep/kept'), 'alone', line);
+  }
+  const at = make();
   for (const name of ['feat/🚀', 'v1.✨']) { at.git('branch', name); at.git('checkout', '-q', name); at.git('commit', '-q', '--allow-empty', '-m', name); at.git('checkout', '-q', 'main'); keeps(at, `git branch -D ${name}`); }
 });
 
