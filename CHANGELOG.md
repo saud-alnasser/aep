@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- The play button of the board opens your app once, also when a second press is on its way just as the app comes up.
+
 ## 6.3.3
 
 Repairs, and two things asked for: fewer questions, and no work that nobody sees. The files of a project work as they are.
