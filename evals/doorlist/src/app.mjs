@@ -21,6 +21,14 @@ function parse(raw) {
   throw new Problem(400, "Please send JSON.");
 }
 
+function plain(part) {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    throw new Problem(400, "This name can't be read.");
+  }
+}
+
 const json = (status, value) => ({ status, type: "application/json", body: JSON.stringify(value) });
 
 async function answer(request, { file, today }) {
@@ -28,8 +36,7 @@ async function answer(request, { file, today }) {
   const sent = await textOf(request);
   const data = read(file);
   const day = today();
-  const { pathname } = new URL(request.url, "http://hall");
-  const [root, id, part, name] = pathname.split("/").slice(1);
+  const [root, id, part, name] = request.url.split("?")[0].split("/").slice(1);
   const route = `${request.method} ${root}${id ? "/:id" : ""}${part ? `/${part}` : ""}${name ? "/:name" : ""}`;
   const saved = (reply) => {
     write(file, data);
@@ -59,7 +66,7 @@ async function answer(request, { file, today }) {
       return saved(json(201, events.signUp(event, parse(sent), day)));
     }
     case "DELETE events/:id/signups/:name":
-      events.cancel(events.find(data, id), decodeURIComponent(name), day);
+      events.cancel(events.find(data, id), plain(name), day);
       return saved({ status: 204 });
     default:
       throw new Problem(404, "There is nothing here.");

@@ -38,6 +38,7 @@ test("somebody can be taken off the list", async (t) => {
   assert.equal((await call("DELETE", "/events/1/signups/tove")).status, 204);
   assert.equal((await call("GET", "/events/1")).body.free, 3);
   assert.equal((await call("DELETE", "/events/1/signups/tove")).status, 404);
+  assert.equal((await call("DELETE", "/events/1/signups/%")).status, 400);
 });
 
 test("after the evening the list stays as it was", async (t) => {

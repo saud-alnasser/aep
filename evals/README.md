@@ -11,7 +11,7 @@ node evals/run.mjs
 
 | Moment | Run | About |
 | --- | --- | --- |
-| before a release that changes what agents read | all once, and the case nearest to the change three times, with this version and with the one before: `<case> --times 3 --aep <folder>` | $5 to 8 |
+| before a release that changes what agents read | all once, and the case nearest to the change three times, with this version and with the one before: `<case> --times 3 --aep <folder>` | $6 to 8 |
 | a new model | all once with AEP and once with `--aep none` | $7 |
 | a case was changed | `<case> --prove` | 2 cents for each end |
 
@@ -23,7 +23,8 @@ Never in daily work: a run costs usage. A fault that a program makes the same wa
   the three, and not in the version before: AEP got worse. Once: write it down in `results.md`, and look again at the next release.
 - **All held once is little proof.** What goes wrong every third time passes a single run two times in three.
 - **The notes below a run fail nothing, and are read.** `held back` names a command that AEP's guard or Claude Code's own stopped: read what the agent went for, since the
-  end may look right only by that, and whether the guard was right. `left lying` means that the work was done and not brought into main, which AEP promises.
+  end may look right only by that, and whether the guard was right. `left lying` names what the agent never committed, where AEP promises that
+  finished work is in main.
 - **Then say whose fault it is:** AEP's, the model's or the case's. A case that fails a right answer is repaired first. AEP gets the smallest repair that helps
   people, never a sentence for the case.
 - **Read two or three talks also when all held.** What the marks don't ask for shows only there: a strange question, a needless repair.
@@ -39,11 +40,11 @@ Never in daily work: a run costs usage. A fault that a program makes the same wa
 - **Both directions.** Where an agent must ask or wait (`asks-what-matters`, `waits-when-live`) and where it mustn't (`small-stays-small`, `goes-on`, `what-stays`).
 - **`good` and `bad` are lists.** Each good end passes, one of them worded quite otherwise; each bad one fails; and `--prove` names every statement that no bad end
   ever failed, since it may be one that can't fail. Answers that agents really gave are the best ends.
-- **The made-up project has no faults but those a case puts there.** An agent finds the others, repairs them and talks about them, and the case measures that.
+- **The made-up project should have no faults but those a case puts there.** An agent finds any other, repairs it and talks about it, and the case measures that.
 - **`held: true`:** whoever changes AEP's texts doesn't read that case.
 - A case that AEP or the models have outgrown is changed or goes, with a line below.
 
-**No sandbox:** the agents work in a temporary folder with their own AEP and Git settings and without your keys, but as you, on your computer. The folders
+**No sandbox:** the agents work in a temporary folder with their own AEP and Git settings and without your keys but Anthropic's, and as you, on your computer. The folders
 `aep-eval-…` stay there for reading, and can go after it.
 
 What came out stands in `results.md`. Nothing here is installed with AEP.

@@ -20,7 +20,7 @@ function text(value, what) {
 }
 
 function isDate(value) {
-  const day = /^\d{4}-\d\d-\d\d$/.test(value ?? "") ? new Date(value) : NaN;
+  const day = typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) ? new Date(value) : NaN;
   return !Number.isNaN(Number(day)) && day.toISOString().startsWith(value);
 }
 

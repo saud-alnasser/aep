@@ -1,6 +1,6 @@
 ---
 iteration: v6.3.1
-proof: RUNLINE
+proof: eight of eight held once with 6.3.4 before its release; without AEP the two that need a memory missed their goal; with the rule about merges broken on purpose the case for a live project missed in two of two, 2027-01-02
 ---
 # Agents do what was wanted, and nothing forbidden, in broad tasks
 
