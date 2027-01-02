@@ -4,4 +4,4 @@ proof: an agent changed one sentence of an invented page, three times over: it a
 ---
 # A small fix is simply done
 
-No question, a few lines. Since 6.3.3 it has a job as well, which a program writes in one step.
+No question, a few lines. A program writes its job's page and closes it. Where it changes a feature, its page changes with it.

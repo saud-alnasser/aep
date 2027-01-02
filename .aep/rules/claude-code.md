@@ -14,7 +14,7 @@ curl -sL https://code.claude.com/docs/en/best-practices.md | sha256sum
 - **Another one**: read the whole page, repair in the same job what AEP now does differently or name it to the person, and
   write the new sum and day here.
 
-Last read whole: 2026-12-31,
+Last read whole: 2026-12-31, and the same sum on 2027-01-02:
 `e2bcb8d2a6a30d6722ec4d7dd8b1862b8eeb8e77bd847c0afd97aa3a62b6f1eb`.
 
 Where AEP differs because the person decided so, theirs holds: name the difference on the job's page.

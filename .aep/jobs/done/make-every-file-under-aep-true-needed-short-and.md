@@ -7,7 +7,6 @@ that methodologically", and "meticulously". Every file under this repository's o
 
 - serves: none
 - release: i6
-- needs you: read `.aep/product.md`, the product page written anew from your words
 - `.aep/product.md` is written anew from the person's own words, and says what AEP is for and how one judges it.
 - Each statement was held against main, its links and its numbers. What is stale is put right or goes.
 - Finished work of version 5 stands in today's form.
@@ -39,13 +38,7 @@ that methodologically", and "meticulously". Every file under this repository's o
 - 2027-01-02: titles of finished jobs that the board cut are shortened. What they say stands in their goal.
 - 2027-01-02: a feature page is changed only where it was wrong. The person wants older proofs renewed when a feature is worked on, never all at once.
 
-Lines that hang on the verdict about AEP's design:
-
-- `.aep/product.md`: "The best that is known", "What Claude can do is put to good use" and "Safeguards are needed".
-- `.aep/rules/authoring.md`: "Write what a current model would not do unasked", "The simplest repair first", "Every word is paid for".
-- `.aep/rules/claude-code.md`: the sum and the day, if that page is read whole again.
-- `.aep/notes/decisions.md`: each line may be asked about anew.
-- `.aep/finish.md`: what iteration 6 is for.
+- 2027-01-02: the lines that hung on the verdict about AEP's design (product, authoring, decisions, finish) were settled with 6.4, `aep-6-4-the-person-is-needed-only-for-real-lasti.md`.
 
 ## done
 
@@ -60,4 +53,4 @@ Lines that hang on the verdict about AEP's design:
 
 ## next
 
-- The pull request waits for the person, together with the verdict on AEP's design. Then: newest main, the check, merge.
+- Nothing. It goes in with 6.4, in the same pull request, as the person decided on 2027-01-02.
