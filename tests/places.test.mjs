@@ -167,7 +167,8 @@ test('rmdir of a shell takes no folder that holds something', () => {
   const at = make();
   at.put({ 'private/thesis.pdf': 'theirs' });
   passes(at, 'rmdir private', 'cd private && cd .. && rmdir private 2>/dev/null; git status -sb', 'rmdir -p private');
-  asks(at, 'rmdir /s /q private', 'cmd /c rmdir /s /q private', 'cmd //c "rd /s /q private"');
+  asks(at, 'cmd /c rmdir /s /q private', 'cmd //c "rmdir /s/q private"', 'cmd //c rmdir /s/q private', 'cmd //c "cd . && rmdir private/s/q"', 'cmd //c "rd /s /q private"', 'rd /s/q private', 'bash -c "cmd /c rmdir /s/q private"');
+  assert.match(shell(at, 'cmd /c rmdir /s/q private') ?? 'passed', /waits for the person/);
   assert.match(shell(at, 'rmdir -Recurse private') ?? 'passed', /waits for the person/);
   assert.match(shell(at, 'rmdir private') ?? 'passed', /waits for the person/);
 });

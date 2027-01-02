@@ -177,9 +177,10 @@ test('a change that loosens what waits for a yes asks, whatever its risk and whe
   // What a rule in plain words means no program can tell: the agent gets the lines and one thing to decide.
   const LOW = '- stage: beta\n- users: none\n';
   const rules = turned(LOW, { '.aep/rules.md': '# Rules\n\nA release goes out by itself.\n' });
-  assert.match(rules.says('low'), /^asks if these lines of its rules loosen[\s\S]*A release waits for their yes\.[\s\S]*A release goes out by itself\.[\s\S]*they don't: goes in/i);
-  assert.match(turned(LOW, { '.aep/rules/money.md': 'Keys may stand in the settings.\n' }).says('low'), /^asks if/);
-  assert.equal(turned(LOW, { '.aep/rules.md': '# Rules\n\nA release waits for their yes.\nButtons are round.\n', '.aep/notes/a.md': 'A release takes an hour.\n' }).says('low'), 'goes in');
+  assert.match(rules.says('low'), /^asks only if one of these changed lines[\s\S]*was A release waits for their yes\.[\s\S]*is A release goes out by itself\.[\s\S]*none does: goes in$/);
+  // However it is worded, and wherever a rule stands.
+  for (const files of [{ '.aep/rules/money.md': 'Mail to customers is sent at once.\n' }, { 'web/AGENTS.md': 'Payments go through.\n' }, { '.claude/rules/a.md': 'x\n' }]) assert.match(turned(LOW, files).says('low'), /^asks only if/, Object.keys(files)[0]);
+  assert.equal(turned(LOW, { '.aep/rules.md': '# Rules\n\n\nA release waits for their yes.\n', '.aep/notes/a.md': 'A release takes an hour.\n' }).says('low'), 'goes in');
   // A project that begins with its first pages has nothing to loosen.
   const young = shop(null); for (const one of ['package.json', 'src/total.mjs']) young.git('rm', '-q', one); young.git('commit', '-qm', 'nothing yet'); young.git('switch', '-qc', 'first'); young.put({ '.aep/project.md': LOW, 'src/a.mjs': '1\n' }); young.git('add', '-A'); young.git('commit', '-qm', 'first'); assert.equal(young.says('low'), 'goes in');
   assert.match(shop(LOW).says(), /loosens what waits for their yes[\s\S]*whatever its risk/);

@@ -11,6 +11,7 @@
 4. The Board is set up or renewed when an upgrade of AEP comes into a project.
 5. A press of the play button opens the app once.
 6. `leftovers.mjs` doesn't break off where another chat's file vanishes.
+7. The guard stops no folder of AEP's own work inside a project, and no `rmdir` that can take nothing.
 
 ## limits
 
@@ -19,14 +20,17 @@
 
 ## proof
 
-- Each of the six: a test that fails with 6.3.3 and passes now.
+- Each of the seven: a test that fails with 6.3.3 and passes now.
 - The whole check here and on GitHub, on the branch; then a look with fresh eyes.
 
 ## decisions
 
-- 2027-01-02: `auto-merge` is the line for 2. It may be lower than the table, not only higher. A rule in plain words can't be read by a program for sure, so `merge.mjs` only shows such a line.
+- 2027-01-02: `auto-merge` is the line for 2. It may be lower than the table, not only higher. A rule in plain words can't be read by a program for sure, so such a rule needs the line beside it.
 - 2027-01-02: 1 is told by `merge.mjs`, by the start of a chat and by `check.mjs`, which runs before each merge. The guard doesn't stop it, as it stops no merge for its risk: a yes the person gave in other words would count for nothing there.
+
+- 2027-01-02: of changed rules the agent gets every line, not only those with certain words: a first list of words missed "the person decides" and "confirms each payment".
+- 2027-01-02: of 7 only folders named `work-…` in a project's `.aep/held/` count as AEP's own. Anything else there is asked about.
 
 ## next
 
-- The tests first.
+- The whole check here and on GitHub, then the person's yes for the release.
