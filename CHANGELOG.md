@@ -1,5 +1,21 @@
 # Changelog
 
+## 6.3.4
+
+Repairs only.
+
+- **A change that loosens what waits for your yes asks you**, whatever its risk and also when it touches only `.aep/`: another stage, other users, a higher `auto-merge`,
+  another `release`. Stage and users that stood nowhere yet are written down without a question, as before. Changed lines of the rules are shown to the agent, who asks you only if one loosens what waits for you, keys or releases. Before, such a change could go in by itself.
+- **A project can be stricter than AEP's table.** `auto-merge: medium` in `.aep/project.md` lets high risk wait, `low` medium too, `none` all. Before, the line counted only where
+  it let more in. A rule in plain words that wants high risk to wait needs that line beside it, since a program can't read the words for sure.
+- The Board of a project stays up to date also while the chat that works on it stands in another project.
+- A finished job says when its project's Board in Claude is missing or older than AEP, so that it is put up or renewed right after an upgrade.
+- The play button of the board opens your app once, also when a second press is on its way just as the app comes up.
+- The look at a work folder before it goes no longer breaks off when another chat ends at that moment.
+- A project's own `.aep/held` is an agent's to clear without a question, like the one in `~/.aep`. Nothing that exists only once gets in there: a move is stopped, a copy may go in. That holds for `git mv`, `git worktree move` and `tar --remove-files` too, and a move into `held` that can't be read is written out first.
+- What is deleted or written through a link is judged by what lies behind it, in every such folder. `rm` of the link alone is free.
+- `rmdir` of a shell is no longer stopped: it takes only an empty folder. And the way out that a stop names covers all files, not the first twelve.
+
 ## 6.3.3
 
 Repairs, and two things asked for: fewer questions, and no work that nobody sees. The files of a project work as they are.

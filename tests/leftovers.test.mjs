@@ -284,3 +284,14 @@ test('at the start: AEP\'s own folders stay out of Git, once', () => {
   five.start('job');
   assert.doesNotMatch(fs.readFileSync(path.join(five.root, '.git/info/exclude'), 'utf8'), /aep/);
 });
+
+test('the file of a chat that ends while it is looked at stops nothing', () => {
+  const at = shop();
+  // Its name is still listed, and nothing is behind it any more: just what a chat leaves that ends at that moment.
+  const file = path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions', 'gone.json');
+  fs.symlinkSync(path.join(at.top, 'no-such-place'), file, 'junction');
+  at.free();
+  fs.rmSync(file);
+  // One that is there and says nothing is no chat that is known to have ended.
+  fs.writeFileSync(file, 'null'); at.stays(/a chat's own file can't be read: gone\.json/);
+});

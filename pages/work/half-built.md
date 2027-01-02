@@ -57,4 +57,7 @@ nothing is taken apart. Nothing is posted, closed or labelled there.
 6. **They correct the draft.** Show the iteration's lines short, and what you assumed. Until they agreed it is a draft, and work
    they already ordered goes on.
 
+**Once a move to a newer AEP is in main, the project's Board in Claude** is put up, or renewed at the address it has: `node "<AEP>/lib/feed.mjs"`, run in the
+project's folder, says how. `job.mjs done` names it where it is due.
+
 Deleting a file that is committed can be taken back. One that Git doesn't have is saved first, or stays.

@@ -81,6 +81,23 @@ test('the app starts only after the person saw its command and its folder, and e
   assert.doesNotMatch(fs.readFileSync(path.join(at.env.AEP_HOME, 'state/board/started.json'), 'utf8'), /app|shop/);
 });
 
+test('a press that is on its way while the app comes up opens no second window', async () => {
+  const at = toy({ files: { '.aep/project.md': '# Shop\n\n- try: http://127.0.0.1:PORT/ with `node app.js PORT`\n'.replaceAll('PORT', await free()), 'app.js': APP } });
+  ends.push(() => at.away());
+  // The press asks the app while it starts, and hears that it answers only once it runs and was opened.
+  const code = `import net from 'node:net'; import { EventEmitter } from 'node:events'; import { app } from ${JSON.stringify(new URL('../lib/app.mjs', import.meta.url).href)};
+    let opened = 0; const its = app(process.argv[1], { tell() {}, open() { opened += 1; } });
+    const runs = async () => { while (its.state().at === 'starts') await new Promise((done) => setTimeout(done, 20)); };
+    await its.press((await its.press()).ask.word);
+    const real = net.connect; net.connect = () => { const line = new EventEmitter(); line.destroy = () => {}; runs().then(() => line.emit('connect')); return line; };
+    const late = its.press(); net.connect = real;
+    await late; console.log(its.state().at, opened); await its.press(); console.log(opened); process.exit();`;
+  const its = spawn(process.execPath, ['--input-type=module', '-e', code, at.root], { cwd: at.root, env: at.env });
+  let said = ''; for (const from of [its.stdout, its.stderr]) from.on('data', (part) => { said += part; });
+  await new Promise((done) => { its.on('close', done); });
+  assert.equal(said, 'runs 1\n2\n', 'once it runs, a press opens it');
+});
+
 test('the app ends with the board, and one that runs already is only opened', async () => {
   const at = await shop(undefined, { more: { AEP_BOARD_IDLE: '150' } });
   const { word } = (await at.post('/start', 'iteration i2')).its.ask;
