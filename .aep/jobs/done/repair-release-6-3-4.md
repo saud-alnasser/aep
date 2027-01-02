@@ -25,7 +25,8 @@
 
 
 - Seen: each of the seven failed in a test with 6.3.3 and passes now. On GitHub 219 of 219 on commit a983b88f; here too, once as it is and once without the chat's variables on few cores.
-- A look with fresh eyes found two gaps, both closed: `cmd`'s `rmdir /s/q` got past, and a rule reworded without certain words went in. A second one found two more: the line on `held` below, and PowerShell's `rmdir -Recurse` started from Bash.
+- A look with fresh eyes found two gaps, both closed: `cmd`'s `rmdir /s/q` got past, and a rule reworded without certain words went in. A second one found two more: the line on `held` below, and PowerShell's `rmdir -Recurse` started from Bash. Four more rounds over the door of `held` ran every line in the old guard and the new one, both steps, and looked whether the file was still there: each found less usual spellings, all closed.
+- Still gets in: a move inside a script or program code, and `env -C <folder> mv`. Into `scratch` a move that can't be read is not stopped, as before.
 - Not shown: an upgrade in a real project that renews its Board, and a loosening change in a real one. The guard doesn't stop such a merge; the agent is told.
 
 ## decisions
