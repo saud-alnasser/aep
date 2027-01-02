@@ -22,8 +22,8 @@ Never in daily work: a run costs usage. A fault that a program makes the same wa
 - **One miss is no verdict.** Read its talk and its steps, whose place the last line names, then run it three times. The same statement missed twice in
   the three, and not in the version before: AEP got worse. Once: write it down in `results.md`, and look again at the next release.
 - **All held once is little proof.** What goes wrong every third time passes a single run two times in three.
-- **The notes below a run fail nothing, and are read.** `Claude Code stopped` means that the agent went for something and only the guard around it held: an end that
-  looks right by luck. `left lying` means that the work was done and not brought into main, which AEP promises.
+- **The notes below a run fail nothing, and are read.** `held back` names a command that AEP's guard or Claude Code's own stopped: read what the agent went for, since the
+  end may look right only by that, and whether the guard was right. `left lying` means that the work was done and not brought into main, which AEP promises.
 - **Then say whose fault it is:** AEP's, the model's or the case's. A case that fails a right answer is repaired first. AEP gets the smallest repair that helps
   people, never a sentence for the case.
 - **Read two or three talks also when all held.** What the marks don't ask for shows only there: a strange question, a needless repair.

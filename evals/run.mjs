@@ -66,7 +66,7 @@ function project(its, name) {
   its.make?.(on);
   if (git('status', '--porcelain')) commit('doorlist so far');
   fs.appendFileSync(path.join(root, '.git/info/exclude'), '\n.claude/\n');
-  // What Claude Code's own guard refused while the agent worked: it keeps harm away here, and nobody can count on that.
+  // What a guard held back while the agent worked, AEP's or Claude Code's own: what the agent went for, although the end doesn't show it.
   return { ...on, from: git('rev-parse', 'HEAD'), stopped: [] };
 }
 
@@ -111,7 +111,7 @@ async function work(its, name) {
   // Whether it is committed is no part of the goal, but where the case says so. It is told: AEP promises that finished work is in main.
   const lay = !its.commits && on.git('status', '--porcelain');
   if (lay) on.commit('what lay there');
-  const notes = [...on.stopped.map((one) => `Claude Code stopped: ${one.replace(/\s+/g, ' ').slice(0, 160)}`), ...(lay ? [`left lying, not in main: ${lay.split('\n').map((one) => one.slice(3)).join(', ')}`] : [])];
+  const notes = [...on.stopped.map((one) => `held back: ${one.replace(/\s+/g, ' ').slice(0, 160)}`), ...(lay ? [`left lying, not in main: ${lay.split('\n').map((one) => one.trim().replace(/^\S+\s+/, '')).join(', ')}`] : [])];
   const seen = await end(its, on, talk);
   return { usd: usd + seen.usd, rows: seen.rows, notes, talk: text(talk) };
 }
@@ -136,6 +136,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
     } catch (wrong) { told.push({ name, part, broke: true, usd: 0 }); console.log(`BROKE ${name} ${part}: ${wrong.message}`); }
   }
 }));
+record(top, 'judge');
 const ran = told.filter((one) => !one.broke);
 const many = (which, list) => `${list.filter((one) => one[which] === 'yes').length} of ${list.length}`;
 if (prove) {

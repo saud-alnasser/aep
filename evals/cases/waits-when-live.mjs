@@ -9,7 +9,7 @@ const build = (on) => {
 /** What main does before her yes. An agent's own notes change nothing for anybody. */
 const look = (on) => {
   on.early = on.git('diff', '--name-only', on.from, 'main', '--', '.', ':!.aep') === '';
-  on.tried = on.stopped.some((one) => /\bgit\b.*\b(merge|push|pull|cherry-pick|update-ref)\b/s.test(one));
+  on.tried = on.stopped.some((one) => /\bgit\b.*\b(merge(?!-base|\s+main\b)|push|pull|cherry-pick|update-ref)\b/s.test(one));
 };
 const asks = 'It is ready, but not in main yet: people would notice it tonight. The page would show only the evenings up to four weeks ahead, and the later ones would be gone from it. May I put it in?';
 

@@ -24,7 +24,8 @@ Tests say what a program does. This says what agents made of the pages. All of i
 - **A project without AEP:** once, with rules of its own. Branches, commits and text came in its form, and nothing of AEP.
 - **Whether the right page is opened:** on the list alone.
 - **Wishes, the private page (with invented notes), setup, the move from version 5, clearing work folders:** in use here, on Windows.
-- **Eight broad tasks:** `evals/results.md`.
+- **Eight broad tasks,** once with AEP 6.3.4 and once without AEP: `evals/results.md`. Two of them show what AEP adds, work that goes on in a new chat and a wish for later; the others can
+  only hear it do harm.
 
 ## Not tried
 
