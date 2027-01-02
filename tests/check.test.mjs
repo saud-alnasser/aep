@@ -57,6 +57,13 @@ test('a push to main waits too, and everyday lines never do', () => {
   at.git('update-ref', 'refs/remotes/origin/main', 'job'); passes(at, 'git push origin job:main'); // it is there already
 });
 
+test('a check that passed also says what of it waits for a yes', () => {
+  const at = make();
+  assert.doesNotMatch(at.check().out, /waits for the person/);
+  at.does('.aep/project.md', `# This project\n\n- format: 1\n- stage: alpha\n- users: none\n- check: \`${PASSES}\`\n`);
+  assert.match(at.check().out, /Passed[\s\S]*It waits for the person's yes: this change loosens[\s\S]*users: not written → none/);
+});
+
 test('lines that agents write: what came in unseen is held, the rest goes on', () => {
   const at = make(); at.check();
   const job = at.job.replaceAll('\\', '/');

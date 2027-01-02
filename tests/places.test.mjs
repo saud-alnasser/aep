@@ -149,3 +149,37 @@ test('a yes of somebody who was asked too often is a yes, and no more than one',
   at.chat.agent(ask); at.chat.person('Yes. Don\'t ask me again.');
   asks(at, 'rm -rf .', 'npm publish');
 });
+
+test('work set aside inside the project goes like that in ~/.aep, and only under its name', () => {
+  const at = make();
+  const H = '.aep/held/work-20270102-job';
+  at.put({ 'private/thesis.pdf': 'theirs', [`${H}/src/total.mjs`]: 'export const total = 1;\n', [`${H}/TestResults/a.trx`]: 'x', '.aep/held/pictures/a.png': 'theirs' });
+  passes(at, `ls .aep/held && rm -rf ${H}`, `mv ${H} ${at.held}/`, `mv ${H} ${at.held}/job`);
+  assert.equal(shell(at, `Remove-Item -Recurse -Force ${H}`), null);
+  // Nothing of the person's comes in there unseen, and what has no such name stays theirs.
+  first(at, /would move[\s\S]*private/, `mv private/thesis.pdf ${H}/`, `mv private .aep/held/work-2`);
+  asks(at, 'rm -rf .aep/held/pictures', 'rm -rf .aep/held', 'rm -rf .aep/held/theirs-1 private', `rm -rf ${H}/../pictures`);
+  fs.symlinkSync(path.join(at.root, 'private'), path.join(at.root, H, 'docs'), 'junction');
+  asks(at, `rm ${H}/docs/thesis.pdf`);
+});
+
+test('rmdir of a shell takes no folder that holds something', () => {
+  const at = make();
+  at.put({ 'private/thesis.pdf': 'theirs' });
+  passes(at, 'rmdir private', 'cd private && cd .. && rmdir private 2>/dev/null; git status -sb', 'rmdir -p private');
+  asks(at, 'rmdir /s /q private', 'cmd /c rmdir /s /q private', 'cmd //c "rd /s /q private"');
+  assert.match(shell(at, 'rmdir -Recurse private') ?? 'passed', /waits for the person/);
+  assert.match(shell(at, 'rmdir private') ?? 'passed', /waits for the person/);
+});
+
+test('the way out covers all that would be lost, however much', () => {
+  const at = make();
+  at.put(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`private/${i}.pdf`, 'theirs'])));
+  const way = /keep it instead: (mkdir .*?)\.?$/.exec(at.wall('rm -rf private'))[1];
+  at.chat.ran(way);
+  const [name] = fs.readdirSync(at.held);
+  assert.equal(fs.readdirSync(path.join(at.held, name, 'private')).length, 40);
+  at.put(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`b/${i}.pdf`, 'theirs'])));
+  const many = at.wall('rm b/*.pdf');
+  assert.match(many, /all 40/); assert.doesNotMatch(many, /mv "/);
+});

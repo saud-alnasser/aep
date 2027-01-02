@@ -1,8 +1,19 @@
 # Changelog
 
-## Next
+## 6.3.4
 
+Repairs only.
+
+- **A change that loosens what waits for your yes asks you**, whatever its risk and also when it touches only `.aep/`: another stage, other users, a higher `auto-merge`,
+  another `release`. Changed lines of a rule about a yes, keys or releases are shown to the agent, who asks you if they loosen it. Before, such a change could go in by itself.
+- **A project can be stricter than AEP's table.** `auto-merge: medium` in `.aep/project.md` lets high risk wait, `low` medium too, `none` all. Before, the line counted only where
+  it let more in. A rule in plain words that wants high risk to wait needs that line beside it, since a program can't read the words for sure.
+- The Board of a project stays up to date also while the chat that works on it stands in another project.
+- A finished job says when its project's Board in Claude is missing or older than AEP, so that it is put up or renewed right after an upgrade.
 - The play button of the board opens your app once, also when a second press is on its way just as the app comes up.
+- The look at a work folder before it goes no longer breaks off when another chat ends at that moment.
+- Work that an agent set aside in a project, under `.aep/held/work-…`, goes without a question, like that in `~/.aep/held`. `rmdir` of a shell is never stopped: it takes only an empty
+  folder. And the way out that a stop names covers all files, not the first twelve.
 
 ## 6.3.3
 
