@@ -23,12 +23,18 @@
 - Each of the seven: a test that fails with 6.3.3 and passes now.
 - The whole check here and on GitHub, on the branch; then a look with fresh eyes.
 
+
+- Seen: each of the seven failed in a test with 6.3.3 and passes now. On GitHub 219 of 219 on commit a983b88f; here too, once as it is and once without the chat's variables on few cores.
+- A look with fresh eyes found two gaps, both closed: `cmd`'s `rmdir /s/q` got past, and a rule reworded without certain words went in.
+- Not shown: an upgrade in a real project that renews its Board, and a loosening change in a real one. The guard doesn't stop such a merge; the agent is told.
+
 ## decisions
 
 - 2027-01-02: `auto-merge` is the line for 2. It may be lower than the table, not only higher. A rule in plain words can't be read by a program for sure, so such a rule needs the line beside it.
 - 2027-01-02: 1 is told by `merge.mjs`, by the start of a chat and by `check.mjs`, which runs before each merge. The guard doesn't stop it, as it stops no merge for its risk: a yes the person gave in other words would count for nothing there.
 
 - 2027-01-02: of changed rules the agent gets every line, not only those with certain words: a first list of words missed "the person decides" and "confirms each payment".
+- 2027-01-02: stage and users written for the first time ask nothing: a trial, an agent with a one-sentence fix, showed a question that nobody needs. A line taken out asks, so that it can't be written anew.
 - 2027-01-02: of 7 only folders named `work-…` in a project's `.aep/held/` count as AEP's own. Anything else there is asked about.
 
 ## next

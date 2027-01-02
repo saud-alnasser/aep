@@ -1,6 +1,6 @@
 ---
 iteration: i5
-proof: `tests/app.test.mjs`
+proof: on an invented project with the browser played, a second press at the moment the app came up opened no second window, four times of four, and each time two with 6.3.3, 2027-01-02
 ---
 # The play button opens your app, or starts it
 

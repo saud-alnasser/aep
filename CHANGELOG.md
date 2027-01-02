@@ -5,7 +5,7 @@
 Repairs only.
 
 - **A change that loosens what waits for your yes asks you**, whatever its risk and also when it touches only `.aep/`: another stage, other users, a higher `auto-merge`,
-  another `release`. Changed lines of the rules are shown to the agent, who asks you only if one loosens what waits for you, keys or releases. Before, such a change could go in by itself.
+  another `release`. Stage and users that stood nowhere yet are written down without a question, as before. Changed lines of the rules are shown to the agent, who asks you only if one loosens what waits for you, keys or releases. Before, such a change could go in by itself.
 - **A project can be stricter than AEP's table.** `auto-merge: medium` in `.aep/project.md` lets high risk wait, `low` medium too, `none` all. Before, the line counted only where
   it let more in. A rule in plain words that wants high risk to wait needs that line beside it, since a program can't read the words for sure.
 - The Board of a project stays up to date also while the chat that works on it stands in another project.

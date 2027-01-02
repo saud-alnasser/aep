@@ -1,6 +1,6 @@
 ---
 iteration: i5
-proof: `tests/feed.test.mjs`; seen in Claude on a computer and a phone with this project's own data, 2027-01-02
+proof: `tests/feed.test.mjs`; seen in Claude on a computer and a phone with this project's own data; on an invented project a job, a commit, a check and a merge from a chat elsewhere each kept its Board going, 2027-01-02
 ---
 # The Board stands in Claude too
 

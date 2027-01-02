@@ -164,10 +164,12 @@ test('a change that loosens what waits for a yes asks, whatever its risk and whe
     ['auto-merge, a stricter line gone', '- stage: beta\n- users: none\n- auto-merge: low\n', '- stage: beta\n- users: none\n'],
     ['the release', `${LIVE}- release: every merge\n`, `${LIVE}- release: own step\n`],
     ['each merge a package, and then not', '- stage: beta\n- users: none\n- release: every merge, a package\n', '- stage: beta\n- users: none\n- release: none\n'],
-    ['the users written down for the first time', '- stage: beta\n', '- stage: beta\n- users: none\n'],
+    ['a line taken out, so that the next change could write it anew', '- stage: beta\n- users: two shops\n', '- stage: beta\n'],
+    ['auto-merge beside users that are written for the first time', '- stage: beta\n- auto-merge: none\n', '- stage: beta\n- users: none\n'],
   ]) { const at = page(was, now, files); assert.match(at.says('low'), /^asks, because this change loosens what waits for their yes/, name); assert.equal(answers(at), 'asks, asks, asks', name); }
-  // Stricter, other lines, and the same lines in another order loosen nothing.
+  // Stricter, other lines, and the same lines in another order loosen nothing, nor does what the README says and nobody had written yet.
   for (const [name, was, now] of [
+    ['stage and users for the first time', '- check: a\n', '- check: a\n- stage: beta\n- users: none\n'],
     ['stricter', '- stage: beta\n- users: none\n', '- stage: production\n- users: none\n- auto-merge: low\n'],
     ['another line', '- stage: beta\n- users: none\n', '- users: none\n- stage: beta since 2027-01-02\n- try: a.html\n'],
   ]) assert.match(page(was, now).says('low'), /^goes in$/, name);
