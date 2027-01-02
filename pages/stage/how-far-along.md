@@ -1,27 +1,14 @@
 ---
-when: the stage, the users or the goals of a project are set, moved or unclear, or a change touches saved data or something others rely on
+when: the stage, the users or the goals of a project are set or move, it goes live or public, or a change touches saved data or something others rely on
 ---
 # How far along it is
 
-**How sure:** written from sources and practice; no test job has used this page yet.
+The stage says what a mistake would cost, and whom. It adds no step; it changes what the work takes for granted.
 
-A way of working says how you find out if something is right. The stage says what a mistake would cost, and whom.
-
-- **Pre-alpha,** an early try-out. Who is there: the person. Change anything, throw code away, show something soon. Leave out: support for old versions, settings for later, most tests. Proof: it starts, and they tried it.
-- **Alpha,** it may break. Who is there: a few who know that. Tests for the core. Breaking something is fine, and is said. Leave out: polish, support for old versions. Proof: the core's tests, and a look.
-- **Beta,** nearly there. Who is there: people who begin to rely on it. Faults go before features. What is saved is kept, or moved with care. Leave out: breaking changes without a reason and a word before. Proof: all tests, and **old data opened with the new version.**
-- **Production,** in real use. Who is there: people who depend on it. Small updates; old data and settings go on working; a removal is announced one version ahead. Leave out: big rewrites in one step. Proof: all of that, and the way back was tried.
-
-It adds no step. It changes what the work takes for granted and what a merge needs.
-
-## The same request at four stages
-
-"Call it customer, not client, everywhere."
-
-- Pre-alpha: renamed everywhere, the saved test data too.
-- Alpha: renamed, the core's tests run, and one line says that old files no longer open.
-- Beta: renamed on the screens. Saved files are moved over, and an old one is opened to prove it.
-- Production: the screens change now. Inside, both names work for one version, the old one is announced as leaving, and the way back is tried.
+- **Pre-alpha,** an early try-out, for the person alone. Change anything, throw code away. Leave out support for old versions, settings for later, most tests. Proof: it starts, and they tried it.
+- **Alpha,** it may break, and the few who are there know it. Breaking something is fine, and is said: "files saved before no longer open". Proof: the core's tests, and a look.
+- **Beta,** people begin to rely on it. Faults go before features. What is saved is kept, or moved with care; nothing breaks without a reason and a word before. Proof: all tests, and **old data opened with the new version.**
+- **Production,** people depend on it. Small updates, no big rewrite in one step; old data and settings go on working; a removal is announced one version ahead, and until then both ways work. Proof: all of that, and the way back was tried.
 
 ## What no stage takes away
 
@@ -66,7 +53,6 @@ Under `## goals` in the same file: three to five lines on how one sees that the 
 
 - Draft them from what is there, and the person corrects them. A change to them waits for the person.
 - A guide, never a score: nobody works so that the number looks good. What one iteration must do stands in its finish line, `work/finish-line.md`.
-- A job says which goal it serves. It serves none: say so in a line, and go on.
 
 ## When it goes live
 

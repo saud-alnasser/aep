@@ -114,6 +114,9 @@ test('a result counts only for what is committed, and for no run that never ende
   const slow = make({ command: 'node -e "setTimeout(()=>0,900)"' }); slow.env.AEP_LOOK_MS = '700'; assert.match(slow.check().out, /Passed/); delete slow.env.AEP_LOOK_MS; passes(slow, 'git merge job');
   const writes = make({ command: 'node -e "require(\'fs\').writeFileSync(\'new.txt\',\'x\')"' });
   assert.match(writes.check().out, /files are others now/); held(writes, 'git merge job', /not passed yet/);
+  // The second reader writes feature pages while the check runs, and that changes no result.
+  const beside = make({ command: 'node -e "const f=require(\'fs\');f.mkdirSync(\'.aep/features/how\',{recursive:true});f.writeFileSync(\'.aep/features/how/bell.md\',\'x\')"' });
+  assert.match(beside.check().out, /Passed/); passes(beside, 'git merge job');
   const gone = make({ command: 'no-such-program-here' }); gone.check(); held(gone, 'git merge job', /check \(no-such/);
 });
 

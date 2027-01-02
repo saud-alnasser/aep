@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Languages and compilers
 
 - **Way:** prove it. How the language reads is the person's to judge, from small programs.
-- **How sure:** widely shared, and measured for random programs.
 
 ## First
 
@@ -28,11 +27,3 @@ The design of the language: does a small program read as it should? Not the comp
 ## Try it in seconds
 
 One command that runs a snippet and shows each step: tokens, tree, output.
-
-## Sources
-
-- [A compiler grown in small steps](https://www.schemeworkshop.org/2006/11-ghuloum.pdf)
-- [Random programs against C compilers](https://users.cs.utah.edu/~regehr/papers/pldi11-preprint.pdf)
-- [A failing program cut down by a tool](https://users.cs.utah.edu/~regehr/papers/pldi12-preprint.pdf)
-- [How Rust handles a change that could break code](https://rustc-dev-guide.rust-lang.org/bug-fix-procedure.html)
-- [Sixteen agents and a C compiler](https://www.anthropic.com/engineering/building-c-compiler)

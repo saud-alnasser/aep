@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Advice and tools for agents
 
 - **Way:** watch it run, with and without it.
-- **How sure:** measured, on few tasks and older models. Try again with each new model.
 
 ## First
 
@@ -30,11 +29,3 @@ What it stops the agent from doing, and what it costs in words on every run.
 ## Try it in seconds
 
 One case in a fresh agent that knows nothing else, on the smallest model that will really use it.
-
-## Sources
-
-- [Tests before the skill](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)
-- [Tools that agents use well, and test jobs kept back](https://www.anthropic.com/engineering/writing-tools-for-agents)
-- [A skill that was never opened in half of the cases](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals)
-- [Three things that must not meet](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)
-- [Short, exhaustive and self-written advice compared](https://arxiv.org/abs/2602.12670)

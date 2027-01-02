@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Servers and their set-up
 
 - **Way:** watch it run.
-- **How sure:** widely shared.
 
 ## First
 
@@ -32,10 +31,3 @@ Every removal. What it costs each month. Then the service's own numbers, before 
 ## Try it in seconds
 
 The tool's own check and its plan, without applying. A local copy in containers. A script on a machine that is thrown away.
-
-## Sources
-
-- [An agent, one command, and a live system gone](https://aishippingblog.com/p/how-i-dropped-our-production-database)
-- [Terraform: "replace" destroys first](https://developer.hashicorp.com/terraform/cli/commands/plan)
-- [Terraform: keys in the list of what exists](https://developer.hashicorp.com/terraform/language/state/sensitive-data)
-- [A small part first, compared with the rest](https://sre.google/workbook/canarying-releases/)

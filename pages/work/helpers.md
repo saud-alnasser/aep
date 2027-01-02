@@ -4,8 +4,6 @@ checked: 2026-12-29
 ---
 # Helpers, models, time and usage
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 The person's own lines about models win over this page.
 
 - **Plan, build, repair, read what another made:** `opus`. **A small change that is clearly

@@ -172,7 +172,7 @@ test('a proof that is written or touched says what came out and when; an older o
 test('a list from before is named, and doesn\'t go without a word', () => {
   const at = make({ files: { '.aep/features.md': '# What it does\n\n- A guest pays. i1\n', '.aep/project.md': '- check: node -e 0\n' } });
   assert.match(far(at).out, /early list/);
-  assert.match(at.start('rules'), /early list.*half-built/);
+  assert.doesNotMatch(at.start('rules'), /early list/, 'a release asks no project to change'); // was: each chat was told to rewrite it
   at.git('switch', '-qc', 'move'); at.git('rm', '-q', '.aep/features.md'); at.git('commit', '-qm', 'gone');
   assert.match(at.run('lib/check.mjs', {}, [at.root]).out, /features\.md is deleted, and no page/);
 });

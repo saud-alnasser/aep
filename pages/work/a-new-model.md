@@ -3,8 +3,6 @@ when: the person asks whether AEP or a project's rules can become shorter, or wa
 ---
 # A new model: what can go?
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 A better model needs less around it. A rule often stands for something an older one got
 wrong; a newer one does it right by itself, and then the rule is in its way. Methods that
 let the model do more have won over clever scaffolding again and again: that is the "bitter

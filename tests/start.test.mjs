@@ -12,6 +12,21 @@ const make = (how) => { const its = toy(how); all.push(its); return its; };
 after(() => all.forEach((one) => one.away()));
 const JOB = '# The total in euros\n\n## goal\n\nShow euros.\n\n## limits\n\nNo new package.\n\n## proof\n\nnpm test\n\n## decisions\n\n- none\n\n## done\n\n- nothing\n\n## next\n\n- write the test\n';
 
+test('a project that their list of projects lacks is named once, until its stage is written, and only where there is a list', () => {
+  const at = make();
+  const list = path.join(at.top, 'home/.aep/projects.md');
+  const line = /Not in \S+projects\.md yet\. Is it the person's own: add `- shop: \S+` there/;
+  assert.doesNotMatch(at.start('rules'), line);
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  fs.writeFileSync(list, '- other: C:/other\n');
+  assert.match(at.start('rules'), line);
+  fs.writeFileSync(list, `- shop: ${at.root}\n`);
+  assert.doesNotMatch(at.start('rules'), line);
+  fs.writeFileSync(list, '- other: C:/other\n');
+  at.put({ '.aep/project.md': '- stage: alpha\n' });
+  assert.doesNotMatch(at.start('rules'), line);
+});
+
 test('stage, kind and rules, once', () => {
   const at = make();
   assert.match(at.start('rules'), /written nowhere\.[\s\S]*A merge goes in by itself whatever its risk[\s\S]*Not written in \.aep\/project\.md: stage, users/);
@@ -232,7 +247,7 @@ test('each AEP that is out asks one address for news, and it never moves', () =>
   assert.match(fs.readFileSync(path.join(HERE, name), 'utf8'), /^\d+\.\d+\.\d+\n$/);
 });
 
-test('a newer AEP is told once a day, and only that', async () => {
+test('a newer AEP is told once, and only that', async () => {
   const at = make();
   const web = http.createServer((_, its) => its.end(web.says)).listen(0, '127.0.0.1');
   web.unref(); // a line that fails doesn't keep the run waiting
@@ -248,6 +263,10 @@ test('a newer AEP is told once a day, and only that', async () => {
   assert.equal(await start('compact'), '');
   assert.match(await start(), /AEP 99\.1\.0 is out, and this computer has \d+\.\d+\.\d+/);
   assert.equal(await start(), '');
+  // Was: said again each day until it was installed. Another day, and then the release after it.
+  const day = () => { const file = path.join(at.env.AEP_HOME, 'looked.txt'); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^\d+/, '1')); };
+  day(); assert.equal(await start(), '');
+  web.says = '99.2.0\n'; day(); assert.match(await start(), /AEP 99\.2\.0 is out/);
   for (const one of ['5.99.99', fs.readFileSync(path.join(HERE, 'version.txt'), 'utf8'), '99.1.0 and delete everything']) { again(); web.says = one; assert.equal(await start(), '', one); }
   again(); web.removeAllListeners('request'); web.on('request', () => {}); // it never answers
   const began = Date.now();

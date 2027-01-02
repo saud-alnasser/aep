@@ -3,8 +3,6 @@ when: a project has a model in it, or instructions for agents that keep failing 
 ---
 # Evals: does it still answer well?
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 For a project whose product answers with a model, or where the same failure of an agent came
 twice and no ordinary test can see it. Everything else needs tests, not evals. Propose it to
 the person with what a run costs, before you build it.

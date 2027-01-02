@@ -9,12 +9,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { ask, inMain, isMain, project } from '../../lib/git.mjs';
 import { named } from '../../lib/check.mjs';
-import { all as lines, early, inWords as stands, outside, own } from '../../lib/finish.mjs';
+import { all as lines, inWords as stands, outside, own } from '../../lib/finish.mjs';
 import { fives } from '../../lib/look.mjs';
 import { inWords, rule } from '../../lib/merge.mjs';
 import { clear } from '../../lib/kept.mjs';
 import { newer } from '../../lib/newer.mjs';
 import { due } from '../../lib/feed.mjs';
+import { listed, whose } from '../../lib/pages.mjs';
 import { jobPage, key, openJobs } from '../../lib/record.mjs';
 
 const FORMAT = 1; // how the files in .aep/ are to be read; no release of AEP
@@ -34,6 +35,10 @@ function rules(root) {
   const page = read(own(root, 'project.md') ?? '');
   const line = (name) => new RegExp(`^(?:- *)?${name}: *(.+)$`, 'mi').exec(page)?.[1];
   const said = [`This project's stage: ${line('stage') ?? 'written nowhere'}. Its users: ${line('users') ?? 'written nowhere'}. Its kind: ${line('kind') ?? 'written nowhere'}. ${inWords(rule(root))}`];
+  // The chats and the private page know a project by that list, and whose it is the agent judges.
+  const list = path.join(process.env.AEP_HOME ?? path.join(os.homedir(), '.aep'), 'projects.md');
+  const its = whose(root);
+  if (!line('stage') && read(list) && its?.own && !listed().some(([, , folder]) => key(path.resolve(folder)) === key(its.main))) said.push(`Not in ${slashes(list)} yet. Is it the person's own: add \`- ${its.name}: ${slashes(its.main)}\` there at its first job, and say so.`);
   const at = project(root);
   const check = at && named(at);
   if (check || (at && page)) said.push(check ? `Its check before main: ${check}. Run it on the last commit with node "${slashes(path.resolve(import.meta.dirname, '../../lib/check.mjs'))}" <work folder>: a merge or a push to main waits until it passed there.` : 'Its main names no check, so no program stops a merge after a failed one. Found out how it is tested? Write it into .aep/project.md, as `- check: <command>`.');
@@ -47,8 +52,6 @@ function rules(root) {
   const head = seen && ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master'].find((ref) => ask(root, 'rev-parse', '--verify', '-q', ref) !== null);
   const since = head && Number(ask(root, 'rev-list', '--count', '--first-parent', `${seen}..${head}`) ?? 0);
   if (since) said.push(`${since} change${since === 1 ? '' : 's'} came into its main since its pages were last held against it, at ${seen.slice(0, 9)}: work/someone-elses-project.md says what to do.`);
-  const old = early(path.join(root, '.aep'));
-  if (old) said.push(`In .aep/ ${old}.`);
   const from = own(root, 'rules.md');
   const text = loaded(root) || !from ? '' : read(from);
   const shown = from?.startsWith(path.join(root, '.aep')) ? '.aep/rules.md' : `${slashes(from ?? '')}, which only the person has: the project's own win in all that others see`;
