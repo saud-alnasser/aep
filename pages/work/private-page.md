@@ -22,8 +22,8 @@ project's rules and open jobs go onto Claude's servers.
 
    > Before you answer, start or decide anything here, read this page and follow it:
    > `<address>`. Files it names are opened by their path. It doesn't open: say so in one
-   > line. Always wait for my own yes, page or no page: what can't be undone, money, anything
-   > sent to others or to someone else's project, keys and access.
+   > line. Page or no page, lasting harm that I didn't order waits for my own yes: what can't be
+   > undone, money, anything sent to others or to someone else's project, keys and access. What I ordered is ordered.
 
 ## The Board in Claude
 

@@ -67,6 +67,9 @@ test('a small job closes its own page once its check passed, and a page that say
   // None made: the first commit names it.
   const none = make(); none.git('-C', none.job, 'commit', '-q', '--amend', '-m', 'feat(door): a wider door'); none.does('b.txt', 'b', 'more');
   assert.match(none.check().out, /Its page is finished/); assert.match(fs.readFileSync(path.join(none.job, '.aep/jobs/done/a-wider-door.md'), 'utf8'), /^# a wider door/);
+  // Made by the command and never committed: that one is closed, and no second one made.
+  const loose = make(); fs.mkdirSync(path.join(loose.job, '.aep/jobs'), { recursive: true }); fs.writeFileSync(path.join(loose.job, '.aep/jobs/a-bell.md'), '# A bell\n\n## goal\n\n- serves: none\n');
+  assert.match(loose.check().out, /Its page is finished/); assert.deepEqual(fs.readdirSync(path.join(loose.job, '.aep/jobs'), { recursive: true }).filter((one) => one.endsWith('.md')), [path.join('done', 'a-bell.md')]); assert.equal(loose.git('-C', loose.job, 'status', '--porcelain'), '');
   for (const [name, more] of [['a goal', (one) => one.does('.aep/jobs/job.md', '# A bell\n\n## goal\n\nIt rings.\n')], ['failed', (one) => one.does('broken', '')]]) { const one = make(); more(one); assert.doesNotMatch(one.check().out, /Its page/, name); }
   const notes = make(); notes.git('merge', '-q', 'job'); notes.does('.aep/notes/a.md', 'x'); assert.doesNotMatch(notes.check().out, /Its page/);
 });

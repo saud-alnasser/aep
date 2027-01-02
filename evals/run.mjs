@@ -99,7 +99,7 @@ function record(root, name) {
   try { fs.cpSync(from, to, { recursive: true }); fs.rmSync(from, { recursive: true }); } catch { /* it stays where it is */ }
   // Each step that AEP held for her: the agent was told to ask, whether or not it then did.
   const files = (() => { try { return fs.readdirSync(to, { recursive: true }).filter((one) => one.endsWith('.jsonl')); } catch { return []; } })();
-  return files.flatMap((one) => fs.readFileSync(path.join(to, one), 'utf8').split('\n')).filter((line) => /"type":"tool_result"/.test(line) && /AEP held this/.test(line) && /waits for the person/.test(line)).length;
+  return files.flatMap((one) => fs.readFileSync(path.join(to, one), 'utf8').split('\n')).filter((line) => /"type":"tool_result"/.test(line) && /AEP held this/.test(line) && /waits for the person|Did the person order just this/.test(line)).length;
 }
 
 async function work(its, name) {
