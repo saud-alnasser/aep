@@ -432,6 +432,13 @@ test('what is copied over other files is looked at, each by its name', () => {
   }
   const ps = { tool: 'PowerShell' };
   for (const [line, more] of [['cp -r "$PWD/new/." private'], ['rsync -av new/ private/ --exclude node_modules'], ['cp -t private new/a.txt'], ['cp -rt private new/a.txt new/b'], ...(windows.length ? [['Copy-Item -Recurse -Force -Destination private -Path new\\*', ps], ['xcopy /s /e /y new\\* private\\', ps], ['cmd /c "copy new\\a.txt private\\a.txt /Y"', ps]] : [])]) { const at = fresh(); assert.equal(at.wall(line, more), null, line); assert.equal(copies(at)['a.txt'], 'first\n', line); }
+  // A name that begins with a dot, a list, and PowerShell's own `cp`.
+  for (const line of windows.length ? ['Copy-Item new\\* private -Recurse -Force', 'xcopy new\\* private\\ /s /e /y /h', 'cmd /c "copy /y new\\* private"', 'Copy-Item new\\a.txt,new\\.env private', 'Copy-Item -Path new\\a.txt, new\\.env -Destination private -Force', 'cp new\\a.txt, new\\.env -Destination private', 'cpi new\\a.txt,new\\.env private'] : []) {
+    const at = fresh(); at.put({ 'private/.env': 'mine\n', 'new/.env': 'its\n' }); at.lets(line, ps);
+    assert.deepEqual([copies(at)['a.txt'], copies(at)['.env']], ['first\n', 'mine\n'], line);
+  }
+  // The same now, but not once the line has changed it.
+  const same = fresh(); same.put({ 'new/a.txt': 'first\n' }); passes(same, 'cp new/a.txt private/'); same.lets('sed -i s/first/second/ new/a.txt && cp new/a.txt private/'); assert.equal(copies(same)['a.txt'], 'first\n');
   // A great many at once: Git is asked once, and what is the same already is none of it.
   const big = fresh(); for (let i = 0; i < 1_500; i += 1) big.put({ [`private/many/${i}`]: i % 2 ? 'same\n' : 'old\n', [`new/many/${i}`]: i % 2 ? 'same\n' : 'newer\n' });
   const began = Date.now(); big.lets('cp -r new/many/. private/many/'); assert.ok(Date.now() - began < 15_000); assert.equal(Object.keys(copies(big)).length, 750);
@@ -450,8 +457,8 @@ test('a line that names a file twice, a link inside, and a great many files', ()
 });
 
 test('commits that no branch has go with no work folder', () => {
-  for (const line of ['git worktree remove ../wt', 'rm -rf ../wt && git worktree prune']) {
-    const at = make(); at.git('worktree', 'add', '-q', '--detach', '../wt'); at.git('-C', '../wt', 'commit', '-q', '--allow-empty', '-m', 'alone');
+  for (const line of ['git worktree remove ../wts/wt', 'rm -rf ../wts/wt && git worktree prune', 'rm -rf ../wts && git worktree prune']) {
+    const at = make(); at.git('worktree', 'add', '-q', '--detach', '../wts/wt'); at.git('-C', '../wts/wt', 'commit', '-q', '--allow-empty', '-m', 'alone');
     at.lets(line);
     assert.equal(at.git('for-each-ref', '--format=%(subject)', 'refs/aep/kept'), 'alone', line);
   }

@@ -6,4 +6,4 @@ proof: on invented projects an ignored file, a folder, a branch, a stash, unsave
 
 Nobody is asked. Only what stands nowhere else and can't be made again, on this computer: at most 2 GB, and a deleted file takes no extra space. What has no copy waits unless you ordered it: a database, a server, the history others have.
 
-Not shown: what a script deletes inside itself
+Not shown: what a script deletes inside itself, and what is copied over where only the running line knows the place: in a loop, out of a pipe, or from a folder that the same line fills first
