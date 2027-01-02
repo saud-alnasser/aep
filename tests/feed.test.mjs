@@ -1,5 +1,5 @@
 // The board away from its computer: what is sent, how several computers become one board, and the pages that show it.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

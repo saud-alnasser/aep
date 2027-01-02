@@ -79,10 +79,11 @@ function settings(put) {
   return `${JSON.stringify(next, null, /^\{\r?\n(\s+)"/.exec(text ?? '')?.[1] ?? 2)}\n`;
 }
 
+const GONE = 'risk-reader.md'; // the second reader says the risk since 6.4
 const away = process.argv.includes('--away');
 const core = read(files.core);
 if (core && !core.includes(MARK)) stop(`${slashes(files.core)} is there and not from AEP, so nothing was changed.\nNext: give it another name, then run this again.`);
-const readers = ['second-reader.md', 'rules-reader.md', 'risk-reader.md'].map((name) => { const file = path.join(claude, 'agents', name); const text = read(file); return { name, file, text, ours: Boolean(text?.includes(MARK)) }; });
+const readers = ['second-reader.md', 'rules-reader.md', GONE].map((name) => { const file = path.join(claude, 'agents', name); const text = read(file); return { name, file, text, ours: Boolean(text?.includes(MARK)) }; });
 const next = settings(!away);
 if (away) {
   if (next) write(files.settings, next);
@@ -97,7 +98,8 @@ if (away) {
   if (read(files.wishes) === null) write(files.wishes, '# What the person always wants\n');
   write(files.core, `${read(path.join(HERE, 'pages/aep.md')).replaceAll('<AEP>', slashes(six)).trimEnd()}\n\n@${slashes(files.wishes).replaceAll(' ', '\\ ')}\n\n${MARK}\n`);
   for (const { name, file, text, ours } of readers) {
-    if (text === null || ours) write(file, `${read(path.join(HERE, 'claude/agents', name)).replaceAll('<AEP>', slashes(six)).trimEnd()}\n\n${MARK}\n`);
+    if (name === GONE) { if (ours) { fs.rmSync(file); changed.push(slashes(file)); } }
+    else if (text === null || ours) write(file, `${read(path.join(HERE, 'claude/agents', name)).replaceAll('<AEP>', slashes(six)).trimEnd()}\n\n${MARK}\n`);
     else console.log(`${slashes(file)} is there and not from AEP: it stays, and AEP's own was left out.`);
   }
   // Last, so that no hook ever names a file that is not there yet.

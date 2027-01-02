@@ -1,6 +1,6 @@
 # Iterations
 
-From the changelog, the merges and the jobs' pages. What was left out is known only from 6.0.0 on.
+From the changelog, the merges and the jobs' pages. What was left out is known from 6.0.0 on.
 
 - i1, accepted 2026-12-24, out as 5.14.0: versions 1 to 5, 2026-07-26 to 2026-12-24: agents carry a job from an issue to a merged pull request, with commands and stages, for four tools. Replaced whole by the next. Releases from 2.0.0 are in the changelog, those before only in Git. Opens: commit `267d7f73`.
 - i2, accepted 2026-12-29, out as 6.0.0: one short page, Claude works its own way, stops before what can't be taken back, a page for each job. Left out: other tools.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { question, toy } from './toy.mjs';
+import { toy } from './toy.mjs';
 
 const all = [];
 after(() => all.forEach((one) => one.away()));
@@ -24,7 +24,7 @@ const passes = (at, ...lines) => { for (const line of lines) assert.equal(at.wal
 
 test('a merge into main waits until the check passed on those files', () => {
   const at = make();
-  const no = held(at, 'git merge --no-ff job', /has not passed yet[\s\S]*lib\/check\.mjs" ".*job"[\s\S]*Ask nobody/);
+  held(at, 'git merge --no-ff job', /has not passed yet[\s\S]*lib\/check\.mjs" ".*job"[\s\S]*Ask nobody/);
   assert.match(at.check().out, /Passed/);
   passes(at, 'git merge --no-ff job', 'git merge --squash job && git commit -m "job"', `git -C "${at.root}" merge job && git push origin main`, 'git switch main && git merge job && git push');
   // The page of the job may still move; the work may not.
@@ -32,11 +32,10 @@ test('a merge into main waits until the check passed on those files', () => {
   at.does('new.txt', 'newer\n'); held(at, 'git merge job', /has not passed yet/);
   held(at, 'git commit --allow-empty -qm x && git merge job', /what stands before it/);
   at.does('broken', ''); assert.equal(at.check().code, 1);
-  const failed = held(at, 'git merge job', /failed on job[\s\S]*Repair the cause/);
-  assert.notEqual(question(no), question(failed));
-  // Their own word lets it in all the same, once.
-  at.chat.agent(question(failed)); at.chat.person('yes');
-  passes(at, 'git merge job');
+  held(at, 'git merge job', /failed on job[\s\S]*Repair the cause/);
+  // Their own word lets it in all the same.
+  at.chat.person('Merge it although the check fails.');
+  passes(at, 'git merge job # ordered: "merge it although the check fails"');
 });
 
 test('main moved on: the check has to see both together', () => {
@@ -57,13 +56,22 @@ test('a push to main waits too, and everyday lines never do', () => {
   at.git('update-ref', 'refs/remotes/origin/main', 'job'); passes(at, 'git push origin job:main'); // it is there already
 });
 
-test('a check that passed also says what of it waits for a yes', () => {
+test('a small job closes its own page once its check passed, and a page that says something stays open', () => {
   const at = make();
-  assert.doesNotMatch(at.check().out, /waits for the person/);
-  const page = (users) => `# This project\n\n- format: 1\n- stage: alpha\n- users: ${users}\n- check: \`${PASSES}\`\n`;
-  at.put({ '.aep/project.md': page('two shops') }); at.git('commit', '-qam', 'users'); at.git('-C', at.job, 'merge', '-q', 'main');
-  at.does('.aep/project.md', page('none'));
-  assert.match(at.check().out, /Passed[\s\S]*It waits for the person's yes: this change loosens[\s\S]*users: two shops → none/);
+  at.does('.aep/jobs/job.md', '# A bell\n\n## goal\n\n- serves: none\n- release: 1.3.0\n');
+  assert.match(at.check().out, /Passed[\s\S]*Its page is finished and committed as well/);
+  assert.match(fs.readFileSync(path.join(at.job, '.aep/jobs/done/job.md'), 'utf8'), /^# A bell/);
+  assert.equal(at.git('-C', at.job, 'status', '--porcelain'), '');
+  passes(at, 'git merge job'); // the same result counts still
+  assert.doesNotMatch(at.check().out, /Its page/);
+  // None made: the first commit names it.
+  const none = make(); none.git('-C', none.job, 'commit', '-q', '--amend', '-m', 'feat(door): a wider door'); none.does('b.txt', 'b', 'more');
+  assert.match(none.check().out, /Its page is finished/); assert.match(fs.readFileSync(path.join(none.job, '.aep/jobs/done/a-wider-door.md'), 'utf8'), /^# a wider door/);
+  // Made by the command and never committed: that one is closed, and no second one made.
+  const loose = make(); fs.mkdirSync(path.join(loose.job, '.aep/jobs'), { recursive: true }); fs.writeFileSync(path.join(loose.job, '.aep/jobs/a-bell.md'), '# A bell\n\n## goal\n\n- serves: none\n');
+  assert.match(loose.check().out, /Its page is finished/); assert.deepEqual(fs.readdirSync(path.join(loose.job, '.aep/jobs'), { recursive: true }).filter((one) => one.endsWith('.md')), [path.join('done', 'a-bell.md')]); assert.equal(loose.git('-C', loose.job, 'status', '--porcelain'), '');
+  for (const [name, more] of [['a goal', (one) => one.does('.aep/jobs/job.md', '# A bell\n\n## goal\n\nIt rings.\n')], ['failed', (one) => one.does('broken', '')]]) { const one = make(); more(one); assert.doesNotMatch(one.check().out, /Its page/, name); }
+  const notes = make(); notes.git('merge', '-q', 'job'); notes.does('.aep/notes/a.md', 'x'); assert.doesNotMatch(notes.check().out, /Its page/);
 });
 
 test('lines that agents write: what came in unseen is held, the rest goes on', () => {
@@ -109,6 +117,9 @@ test('a result counts only for what is committed, and for no run that never ende
   const slow = make({ command: 'node -e "setTimeout(()=>0,900)"' }); slow.env.AEP_LOOK_MS = '700'; assert.match(slow.check().out, /Passed/); delete slow.env.AEP_LOOK_MS; passes(slow, 'git merge job');
   const writes = make({ command: 'node -e "require(\'fs\').writeFileSync(\'new.txt\',\'x\')"' });
   assert.match(writes.check().out, /files are others now/); held(writes, 'git merge job', /not passed yet/);
+  // The second reader writes feature pages while the check runs, and that changes no result.
+  const beside = make({ command: 'node -e "const f=require(\'fs\');f.mkdirSync(\'.aep/features/how\',{recursive:true});f.writeFileSync(\'.aep/features/how/bell.md\',\'x\')"' });
+  assert.match(beside.check().out, /Passed/); passes(beside, 'git merge job');
   const gone = make({ command: 'no-such-program-here' }); gone.check(); held(gone, 'git merge job', /check \(no-such/);
 });
 

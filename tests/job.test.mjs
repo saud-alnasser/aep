@@ -1,5 +1,5 @@
 // Every piece of work gets its job: made in one step, in the iteration in work, and missed by nobody. All invented.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -51,22 +51,6 @@ test('work goes into what is in work: the agreed iteration, a repair release, or
   const none = shop(); assert.equal(none.job('خصم جديد').err, ''); assert.doesNotMatch(none.page('خصم-جديد'), /release/);
   // A letter with a mark on it may be written in two ways: the name is one and the same.
   assert.equal(none.job('Café').out, none.job('Cafe\u0301').out);
-});
-
-test('a commit of work without a job is stopped once, and the agent puts it right with no question', () => {
-  const at = shop();
-  at.git('switch', '-qc', 'quick'); at.put({ 'src/total.mjs': 'export const total = 2;\n' });
-  const no = at.wall('git commit -qam "the total"');
-  assert.match(no, /has no job yet[\s\S]*Ask nobody/);
-  const line = /node "[^"]+job\.mjs"/.exec(no)[0]; assert.ok(line);
-  assert.equal(at.job('The total', '--here').code, 0);
-  assert.ok(fs.existsSync(path.join(at.root, '.aep/jobs/the-total.md'))); assert.ok(!fs.existsSync(path.join(at.root, '.aep/worktrees')));
-  assert.equal(at.wall('git add -A && git commit -qm "the total"'), null);
-  at.git('add', '-A'); at.git('commit', '-qm', 'the total'); at.put({ 'src/total.mjs': 'export const total = 3;\n' });
-  assert.equal(at.wall('git commit -qam more'), null, 'the branch has its page');
-  // Notes alone, a project without AEP, and version 5: nothing to say.
-  const notes = shop(); notes.git('switch', '-qc', 'note'); notes.put({ '.aep/notes/a.md': 'x' }); assert.equal(notes.wall('git add -A && git commit -qm note'), null);
-  const bare = toy(); all.push(bare); bare.git('switch', '-qc', 'x'); bare.put({ 'a.txt': 'x' }); assert.equal(bare.wall('git add -A && git commit -qm x'), null);
 });
 
 test('into somebody else\'s project no page goes', () => {

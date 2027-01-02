@@ -1,6 +1,6 @@
 ---
 when: reading or writing GitHub issues, pull requests, or checks for this repository
-checked: 2026-12-29
+checked: 2027-01-02
 version: 2.106.1
 source: gh --help, and this repository's settings on GitHub
 ---
@@ -13,11 +13,11 @@ one required check.
 
 ## Traps
 
-- **`Blocked by #123` in a body does nothing.** Set it with `--add-blocked-by`, or a
-  query for ready work returns the issue as ready.
+- **`Blocked by #123` in a body does nothing.** Set it with `gh issue edit --add-blocked-by`, or the
+  issue counts as ready.
 - **`- [ ] #123` is only a checklist line.** Sub-issues are the relationship.
-- **`gh issue list` has no `--parent`.** Ask for the `parent` field and narrow it with
-  `--jq`, which filters after `--limit` cut the list.
+- **`gh issue list` has no `--parent`.** Ask for the `parent` field with `--json` and filter with
+  `--jq`, and give a high `--limit`: the list is cut before it is filtered.
 - **`gh label list` shows 30** unless told `--limit 100`. A new label follows the names
   already there: `🐞 type: bug`.
 - **An `@name` in a body notifies that person.** Put roles in backticks.

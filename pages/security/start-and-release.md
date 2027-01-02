@@ -3,8 +3,6 @@ when: a project starts, a package is added or updated, a check on GitHub is chan
 ---
 # Security at the start and at a release
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 ## The floor, from the first day
 
 - Files with keys are ignored by Git before the first one exists: `.env*`, `*.pem`, `*.key`. An example file without values may stand in their place.
@@ -35,4 +33,4 @@ often the better choice.
 
 Search its files, its whole history, and the texts of its pull requests and
 issues, for keys and for private lines. A key that was ever in there is made
-new first. Going public cannot be taken back, so the person presses.
+new first. Going public cannot be taken back: they order it, knowing what the search found.

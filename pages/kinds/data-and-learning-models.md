@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Data and learning models
 
 - **Way:** prove it.
-- **How sure:** the leak is measured. Joins, meanings and repeated tries are a judgement from practice.
 
 ## First
 
@@ -30,10 +29,3 @@ Is the result plausible? The person knows the size it should have. The number st
 ## Try it in seconds
 
 A fixed small sample through the whole pipeline. Then the full run, whose totals are compared with the source.
-
-## Sources
-
-- [Split first, learn afterwards](https://scikit-learn.org/stable/common_pitfalls.html)
-- [Splits by group and by time](https://scikit-learn.org/stable/modules/cross_validation.html)
-- [Training and live use that differ: rules 29 and 37](https://developers.google.com/machine-learning/guides/rules-of-ml)
-- [Silent failures of agents in data science](https://arxiv.org/html/2610.14115v1)

@@ -1,8 +1,11 @@
-# The folder v6/ goes, and four old branches
+# The folder v6/ goes
 
 ## goal
 
 - The repository holds no `v6/` any more, and GitHub no branch of a job that is over.
+
+- serves: none
+- release: 6.3.3
 
 ## limits
 

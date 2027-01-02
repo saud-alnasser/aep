@@ -3,8 +3,6 @@ when: the person brings an idea or a new way of working to judge, asks whether s
 ---
 # A new idea: worth it or not?
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 1. **Say it back in one line:** what would be different, and for whom.
 2. **Does it fit?** Lay it beside the principles and the rules. Where it goes against one, say
    which. Then which goal it would help, and what it would cost in time, money and upkeep.

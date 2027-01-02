@@ -3,8 +3,6 @@ when: a service that costs money or has a quota is about to be used, or the pers
 ---
 # A service that costs
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 No page for it, or no limit on the page: it counts as paid without leave, and
 nothing calls it. Work with its test mode, a recorded answer or a stand-in.
 

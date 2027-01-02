@@ -1,13 +1,11 @@
 ---
-when: a project that already does something gets its first finish line, moves up in AEP, or has old plans
+when: a project that already does something gets its first finish line, comes from version 5, or has old plans
 ---
 # A project that is already on its way
 
-**How sure:** tried on invented projects only.
-
 When this is done it looks as if it had begun with a finish line. Its stage, its goals and its users stay as they
 are. One job, and its product isn't changed by it. It can stop after every area and every document and go on another day: its page
-says which are done, and each is committed. It is the same from version 5, after its move (`node <AEP>/setup.mjs --from-5 <project>`), and from an early 6.
+says which are done, and each is committed. It is the same from version 5, after its move (`node <AEP>/setup.mjs --from-5 <project>`). A project that works with an earlier 6 needs none of this: a new AEP asks no project to change.
 Someone else's project: only read, and its pages stand outside it (`work/someone-elses-project.md`); of their documents and issues
 nothing is taken apart. Nothing is posted, closed or labelled there.
 
@@ -56,8 +54,5 @@ nothing is taken apart. Nothing is posted, closed or labelled there.
    You can't tell if something still holds: keep it, as a note that says so, and ask about all of those at once.
 6. **They correct the draft.** Show the iteration's lines short, and what you assumed. Until they agreed it is a draft, and work
    they already ordered goes on.
-
-**Once a move to a newer AEP is in main, the project's Board in Claude** is put up, or renewed at the address it has: `node "<AEP>/lib/feed.mjs"`, run in the
-project's folder, says how. `job.mjs done` names it where it is due.
 
 Deleting a file that is committed can be taken back. One that Git doesn't have is saved first, or stays.

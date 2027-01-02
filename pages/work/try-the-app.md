@@ -3,8 +3,6 @@ when: something a person can see or use was changed and is to be tried, or nobod
 ---
 # Try it in the running app
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 Tests show that code does what somebody thought of. Only the running app shows what a
 person meets.
 

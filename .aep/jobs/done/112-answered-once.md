@@ -1,4 +1,4 @@
-# AEP 6.2.1: nobody is asked twice, and not about AEP's own temporary places
+# Nobody is asked twice
 
 ## goal
 
@@ -8,6 +8,9 @@ The person isn't asked again for what they answered, and clearing `scratch`, `wo
 - What an agent no longer needs in those three places goes without a question, `held/` included.
 - Work in a work folder that is saved nowhere: the agent is told to save it first, and nobody is asked.
 - An original of the person's comes in as a copy. It had to be moved: it goes back, and can't be deleted there, in no later chat either.
+
+- serves: none
+- release: 6.2.1
 
 ## limits
 

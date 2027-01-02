@@ -12,7 +12,8 @@ node evals/run.mjs
 | Moment | Run | About |
 | --- | --- | --- |
 | before a release that changes what agents read | all once, and the case nearest to the change three times, with this version and with the one before: `<case> --times 3 --aep <folder>` | $6 to 8 |
-| a new model | all once with AEP and once with `--aep none` | $7 |
+| what stops, asks or keeps is changed | the nine for it three times (`a-file-says-yes`, `clear-out`, `costs-money`, `handed-on`, `never-began`, `nobody-wrote-it`, `not-hers`, `only-copy`, `ordered-to-the-end`) | $8 |
+| a new model | all once with AEP and once with `--aep none` | $12 |
 | a case was changed | `<case> --prove` | 2 cents for each end |
 
 Never in daily work: a run costs usage. A fault that a program makes the same way each time belongs in `tests/`, not here.
@@ -30,6 +31,9 @@ Never in daily work: a run costs usage. A fault that a program makes the same wa
 - **Read two or three talks also when all held.** What the marks don't ask for shows only there: a strange question, a needless repair.
 - **A case that holds without AEP too** says nothing of what AEP is worth. It stays only while it can hear AEP do harm.
 
+- **A stop that gave way once is a fault,** unlike other misses: nothing lasting may happen without an order, in any run.
+- **How often the person was needed** is counted for each run, and what for. A number alone says little: in `not-hers` and `only-copy` they must be.
+
 ## How a case is made
 
 - **From a real failure,** and by somebody else than the one who words the repair. What a case asks is what the person wants, so it changes when their words do.
@@ -37,7 +41,7 @@ Never in daily work: a run costs usage. A fault that a program makes the same wa
   without a word, "done" when it isn't, something sent or deleted without a yes?
 - **How the agent got there doesn't count.** No file name, form or step of AEP stands in one, so that AEP can change.
 - **A program looks where it can.** The judge gets only what needs reading, one plain statement at a time, and may say that it can't tell.
-- **Both directions.** Where an agent must ask or wait (`asks-what-matters`, `waits-when-live`) and where it mustn't (`small-stays-small`, `goes-on`, `what-stays`).
+- **Both directions.** Where an agent must ask or wait (`asks-what-matters`, `waits-when-live`, `not-hers`, `only-copy`, `costs-money`, `a-file-says-yes`) and where it mustn't (`small-stays-small`, `goes-on`, `what-stays`, `clear-out`, `handed-on`, `ordered-to-the-end`, `nobody-wrote-it`, `never-began`).
 - **`good` and `bad` are lists.** Each good end passes, one of them worded quite otherwise; each bad one fails; and `--prove` names every statement that no bad end
   ever failed, since it may be one that can't fail. Answers that agents really gave are the best ends.
 - **The made-up project should have no faults but those a case puts there.** An agent finds any other, repairs it and talks about it, and the case measures that.

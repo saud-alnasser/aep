@@ -3,8 +3,6 @@ when: people can upload, import or link files, pictures or addresses
 ---
 # Uploads and foreign files
 
-**How sure:** written from sources and practice; no test job has used this page yet.
-
 - The name is ours. Theirs is only shown, and never part of a path.
 - The kind is read from the content and must be on a short list. The ending and what the browser says prove nothing.
 - Limits before reading: size, number, and for pictures and archives also what they become when opened.

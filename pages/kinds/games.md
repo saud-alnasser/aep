@@ -5,7 +5,6 @@ checked: 2026-12-28
 # Games
 
 - **Way:** try it. Rules, balance and saved games are proven instead: right answers exist there.
-- **How sure:** widely shared among people who shipped games; how long to stay rough is disputed. The tools below are a judgement.
 
 ## First
 
@@ -15,7 +14,6 @@ checked: 2026-12-28
 
 ## How it fails
 
-- A new screen drifts from the ones beside it, or gives a sign that people know a second meaning. Before it is built: `kinds/designed-screens.md`.
 - It runs, every test passes, and it is no fun. No test says so.
 - Feel is tuned by an agent that cannot feel it. Put the numbers of a jump or a shot on sliders, so the person tunes them while playing.
 - A change of balance breaks something three levels on. Let a scripted player run whole games, and compare win rates and dead ends before and after.
@@ -28,11 +26,3 @@ The person plays it, early and again. Then someone who never saw it, while you w
 ## Try it in seconds
 
 A command that starts at a named state, one that runs forward in time, one that plays a recorded input again and takes a picture. They stay out of what players get.
-
-## Sources
-
-- [The stages of making a game](https://www.gamedevfoundry.com/StagesOfGameDevelopment.html)
-- [One finished part before production is planned](https://www.slideshare.net/holtt/cerny-method)
-- [Connected systems, playable at once](https://www.gamedeveloper.com/production/building-simulations-part-4-the-connected-systems-playable)
-- [Watching new players](https://gamedeveloper.com/design/best-practices-five-tips-for-better-playtesting)
-- [Against long prototypes](https://jmargaris.substack.com/p/prototyping-is-often-a-waste-of-time)

@@ -1,5 +1,5 @@
 // The board: what it shows for each step of the work, and that it never says more than the files and the hooks do.
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';

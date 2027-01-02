@@ -1,9 +1,6 @@
-# What stays local.
-#
-# Worktrees are checkouts, which are infrastructure rather than knowledge.
-# Scratch holds a run's throwaway files (drafts, handoffs, logs), kept inside
-# the project so nothing is written outside it, and never committed.
+# The agents' own places: tries and drafts, work folders, and what was set aside.
 scratch/
 worktrees/
-# A person's own files for this project, such as settings.local.md.
+held/
+# A person's own pages for this project.
 *.local.md

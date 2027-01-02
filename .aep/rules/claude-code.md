@@ -1,33 +1,23 @@
----
-use-when: "changing what AEP tells an agent, or anything made for Claude Code: hooks, CLAUDE.md, settings, skills, subagents, adapters, guardrails"
----
-
 # Claude Code's best practices, read fresh
 
-Claude Code's own page is the authority, as it stands today:
-https://code.claude.com/docs/en/best-practices (append `.md` for plain text).
-Anthropic keeps it current, so what a model remembers of it, and what an earlier
-release here took from it, may be out of date. This rule does not restate it,
-since a copy is what goes stale.
+Claude Code's own page is what counts, as it stands today: https://code.claude.com/docs/en/best-practices (with `.md` at the
+end it is plain text). Anthropic keeps it current, so what a model remembers of it may be out of date. It is not
+retold here, since a copy goes stale.
 
-Before the work starts, see whether the page moved since AEP was last
-checked against it:
+Before the work starts, see whether the page changed since AEP was last held against it:
 
 ```sh
 curl -sL https://code.claude.com/docs/en/best-practices.md | sha256sum
 ```
 
-- **The same hash as below**: read the sections your change touches.
-- **Another hash**: read the whole page, fix what AEP now does differently in
-  the same job or name it to the human, and update the line below.
+- **The same sum as below**: read the sections your change touches.
+- **Another one**: read the whole page, repair in the same job what AEP now does differently or name it to the person, and
+  write the new sum and day here.
 
-Last checked whole: 2026-12-31,
+Last read whole: 2026-12-31, and the same sum on 2027-01-02:
 `e2bcb8d2a6a30d6722ec4d7dd8b1862b8eeb8e77bd847c0afd97aa3a62b6f1eb`.
 
-Where the page and AEP differ because the human decided so, theirs holds: name
-the difference on the job's page.
+Where AEP differs because the person decided so, theirs holds: name the difference on the job's page.
 
-The post
-https://claude.dev/blog/rethinking-claude-code-best-practices/ (2026-12-16) is
-the newest long explanation for now. It is dated and not kept current, so where
-the two disagree, the docs page wins.
+The newest long explanation is the post https://claude.dev/blog/rethinking-claude-code-best-practices/ of 2026-12-16. It is
+not kept current: where the two disagree, the page wins.
