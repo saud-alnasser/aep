@@ -150,10 +150,23 @@ test('a yes of somebody who was asked too often is a yes, and no more than one',
   asks(at, 'rm -rf .', 'npm publish');
 });
 
-test('a folder that is called like one of AEP\'s is none: a project has no `held`', () => {
+test('the project\'s own `held` is cleared without a question, and no original gets in there', () => {
   const at = make();
-  at.put({ 'work-photos/a.png': 'theirs', '.aep/held/work-1/thesis.pdf': 'theirs' });
-  asks(at, 'rm -rf .aep/held/work-1', 'rm -rf .aep/held', 'mv work-photos .aep/held/ && rm -rf .aep/held/work-photos .aep/held/work-1');
+  at.put({ 'work-photos/a.png': 'theirs', 'held/b.png': 'theirs', 'box/held/c.png': 'theirs', '.aep/held/work-1/a.txt': 'x', '.aep/held/builds/a.bin': 'x', '.aep/held/theirs-1/a.pdf': 'theirs', '.aep/notes/a.md': 'n', '.aep/scratch/t.txt': 'x', 'src/total.mjs': 'changed and not committed' });
+  passes(at, 'rm -rf .aep/held/work-1', 'rm -rf .aep/held/builds', 'rm .aep/held/builds/a.bin', 'mv .aep/scratch/t.txt .aep/held/', 'cp -r work-photos .aep/held/');
+  assert.equal(shell(at, 'Remove-Item -Recurse -Force .aep/held/work-1'), null);
+  const back = /would move [\s\S]*Copy it in and leave the original/;
+  first(at, back, 'mv work-photos .aep/held/', 'mv work-photos .aep/held/work-1/', 'mv work-photos .aep/scratch/', 'mv work-photos .aep/worktrees/', 'mv held .aep/', 'mv box/held .aep/held/x', 'mv work-photos/a.png .aep/held/builds/a.bin', 'mv .aep/notes .aep/held/',
+    'cd .aep && mv ../work-photos held/', 'git mv src .aep/held/work-1/src', 'git -C src mv total.mjs ../.aep/held/', 'tar --remove-files -cf .aep/held/p.tar work-photos', 'tar -czf .aep/held/p.tgz --remove-files work-photos');
+  for (const line of ['Move-Item work-photos .aep/held', 'Rename-Item work-photos .aep/held/y; Move-Item held .aep']) assert.match(shell(at, line) ?? 'passed', back, line);
+  first(at, /original from elsewhere/, 'rm -rf .aep/held/theirs-1', 'rm -rf .aep/held');
+  asks(at, 'rm -rf work-photos', 'cp -r work-photos .aep/held/ && rm -rf work-photos', 'rm -rf .aep/notes');
+  // Its copy is an agent's.
+  at.put({ '.aep/held/work-photos/a.png': 'theirs' });
+  passes(at, 'rm -rf .aep/held/work-photos');
+  // A link there leads to what is somebody's.
+  fs.symlinkSync(path.join(at.root, 'work-photos'), path.join(at.root, '.aep/held/link'), 'junction');
+  asks(at, 'rm .aep/held/link/a.png', 'rm -rf .aep/held/link/*');
 });
 
 test('rmdir of a shell takes no folder that holds something', () => {

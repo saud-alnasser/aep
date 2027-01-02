@@ -12,6 +12,7 @@ Repairs only.
 - A finished job says when its project's Board in Claude is missing or older than AEP, so that it is put up or renewed right after an upgrade.
 - The play button of the board opens your app once, also when a second press is on its way just as the app comes up.
 - The look at a work folder before it goes no longer breaks off when another chat ends at that moment.
+- A project's own `.aep/held` is an agent's to clear without a question, like the one in `~/.aep`. Nothing that exists only once gets in there: a move is stopped, a copy may go in. That holds for `git mv`, `git worktree move` and `tar --remove-files` too.
 - `rmdir` of a shell is no longer stopped: it takes only an empty folder. And the way out that a stop names covers all files, not the first twelve.
 
 ## 6.3.3

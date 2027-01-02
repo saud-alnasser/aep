@@ -11,7 +11,7 @@
 4. The Board is set up or renewed when an upgrade of AEP comes into a project.
 5. A press of the play button opens the app once.
 6. `leftovers.mjs` doesn't break off where another chat's file vanishes.
-7. The guard stops no `rmdir` that can take nothing, and the way out it names covers all files.
+7. The guard stops no clearing of a project's own `.aep/held`, lets no original be moved in there, and stops no `rmdir` that can take nothing, and the way out it names covers all files.
 
 ## limits
 
@@ -35,7 +35,7 @@
 
 - 2027-01-02: of changed rules the agent gets every line, not only those with certain words: a first list of words missed "the person decides" and "confirms each payment".
 - 2027-01-02: stage and users written for the first time ask nothing: a trial, an agent with a one-sentence fix, showed a question that nobody needs. A line taken out asks, so that it can't be written anew.
-- 2027-01-02: work that an agent set aside in a project's own `.aep/held/` still asks. A first repair let `work-…` there go; a second fresh look moved a person's `work-photos` in and deleted it without a question. The page on files now says that `held` stands only in `~/.aep`.
+- 2027-01-02, the person's word: what lies in AEP's work folders is the agent's and goes without a question, because what comes from outside is only ever a copy. So a project's `.aep/held` counts like `~/.aep/held`, and the guard stops the original at the door. A first repair went by the name `work-…` alone; a fresh look moved a person's `work-photos` in and deleted it.
 
 ## next
 
