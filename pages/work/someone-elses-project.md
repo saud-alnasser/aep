@@ -17,7 +17,7 @@ the Board. Each is made when there is something for it:
 - `finish.md` and `iterations.md` once the person has more than one thing to do there: only their own part, as `work/finish-line.md` says.
   Propose nothing for their product.
 - `features/` for the whole product, as if the project had AEP, made the way `work/half-built.md` says under 1. It starts with the first
-  `finish.md` or when the person asks for it, never for one small fix, where it would cost more than the fix.
+  `finish.md` or when the person asks for it, never for one small fix; its job page stands there all the same, and `job.mjs` writes it.
 - `rules.md` and `rules/` for how the person wants to work there, and for what their repository doesn't write down but their branches, commits, pull
   requests and checks show. What they did write is read where it stands, never copied. In all that others see theirs win.
 - `project.md` beside them, with `stage`, `users`, `try`, and `seen: <commit>`, the commit of their main that the pages were last held against.
@@ -56,7 +56,7 @@ Something has to be reshaped first: a pull request of its own, or a question to 
 3. Write the commit and the text in their form, and show the person both.
 4. **The person sends it,** or says yes to exactly this version and text. Every comment and
    answer there is the same. One pull request of yours waits there at a time, unless they want
-   more. Several things found are one message, and only if it helps them. After that, a project with AEP merges by its own `auto-merge`;
+   more. Several things found are one message, and only if it helps them. After that, its own rules say whether a risk goes in by itself, such as `auto-merge` in its main;
    one without waits.
 
 How far along it is: unclear counts as production.

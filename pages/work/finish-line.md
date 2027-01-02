@@ -15,7 +15,7 @@ fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/fea
 
 Agents work from these, the notes and the rules, and write no other spec for themselves. A README, a guide or the description of an
 interface is for people: set right in the same change. What lays down from outside what must be built, such as a contract, stays as it is and is
-read when an iteration is planned. A small fix or a try-out touches none of it.
+read when an iteration is planned. A small fix or a try-out touches none of it: its job names the iteration it goes out with, and the Board shows several small ones as one card.
 
 ## From an idea to an iteration they agreed to
 
@@ -77,7 +77,8 @@ What came in without a word `second-reader` names as `unsaid:`. Before the merge
 
 ## Done is done, and is changed on purpose
 
-What was accepted is a promise; its code isn't. Its tests hold it.
+What was accepted is a promise; its code isn't. Its tests hold it. Whoever changes a feature reads its page again, checks it again, and writes
+its proof anew: what came out, and the day.
 
 - You touch it and it behaves the same: free, its old tests as they were.
 - A new line has to change it: the line says `Changes: <feature>, was …, is …`, and they agree to it with

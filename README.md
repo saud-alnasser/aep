@@ -30,7 +30,7 @@ Tried on Windows only so far.
 </picture>
 </p>
 
-A small fix is simply done. For new or large work the agent first asks what would change the result, and "you decide"
+A small fix is simply done, and counted. For new or large work the agent first asks what would change the result, and "you decide"
 is an answer. Each job has a folder of its own too, so two chats never collide.
 
 **A product has a finish line.** From a rough idea the agent asks a little, builds something to try, and lays out what this
@@ -40,7 +40,8 @@ first" goes to the top, and "how far are we?" is counted, never guessed. What wa
 **Every feature is written down,** also one that an agent added by itself. The board marks that one as its own idea. You don't
 want it: say "remove it".
 
-In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
+**You aren't asked about a merge that can hurt nobody.** In your own project that nobody uses yet, everything that passed its check goes in. The more people
+depend on it, the more waits for you: live and used, all of it, but for low risk that waits in main for a release. Written nowhere counts as live and used. Somebody else's project always waits.
 Every change that isn't small gets one look by an agent that didn't make it.
 
 ### The board
@@ -61,8 +62,8 @@ Say "show me the board". The cards move by themselves as the work goes on, and s
   goes to the chat as one message.
 - **Open your app** with the play button. It can also start it, once you allowed the command.
 - **Open the chat** that works on a card, with a press on it.
-- **See it in a Claude project,** under +, Custom view, on your phone too, once you allowed your computer to send it. This
-  was tried with invented data only.
+- **See it in a Claude project,** under +, Custom view, on your phone too. Say "set up the Board for this project" once; from then on your
+  computer keeps it up to date while chats work, without tokens. What chats in the cloud do shows once it is in main.
 
 </details>
 
@@ -100,7 +101,7 @@ Plain text, and you can read and change every line.
   finish.md              what this iteration must do, and what comes later
   features/<area>/       a page for each thing it already does, and how that was shown
   iterations.md          a line for each accepted iteration, and the version it went out as
-  jobs/                  a page for each larger job: goal, limits, proof, decisions, what is next
+  jobs/                  a page for each job: a line for a small one, else goal, limits, proof, decisions
   notes/                 what the next agent would have to find out again
   scratch/  worktrees/   tries and work folders; gone when the job is in main
 
@@ -136,12 +137,13 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
   what you can't lose.
 - What an agent keeps for itself in `scratch`, `worktrees` and `held` it clears without asking. Something of yours
   comes in there as a copy only, or under `held/theirs-…`, which nobody clears. A move inside a script isn't seen.
-- A yes counts only as a short plain answer right after the question, for that very command, once. Anything else, and it
+- A yes counts only as a short plain answer to the question, for that very command, once. Anything else, and it
   asks again. A picture that you send beside a yes in a project's own chat isn't seen.
 - A failed check stops a merge where `project.md` names the check and the merge goes through the agent on this computer.
   A merge that you press on GitHub is held by GitHub's own lock only.
 - A forced push is asked about only where commits known here would be lost: what was last fetched from a server with a
   name of its own. An address or a pattern in the push isn't followed.
+- A stop that gets no answer in time holds the command and says so. One that is broken has Claude Code ask you.
 - In a cloud thread nothing stops a command. There the rules hold, and the lock on GitHub.
 - Whoever uses your sign-in can open that lock, and so can an agent on your computer.
 

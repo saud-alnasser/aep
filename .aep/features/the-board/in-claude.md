@@ -1,7 +1,8 @@
 ---
 iteration: i5
-proof: `tests/feed.test.mjs`
+proof: `tests/feed.test.mjs`; seen in Claude on a computer and a phone with this project's own data, 2027-01-02
 ---
 # The Board stands in Claude too
 
-One for all projects and one in each Claude project. Data goes out only after you allowed your computer to send it. Tried with invented data, not live.
+One page named "Board" for each Claude project, with nothing to install. A chat puts it up once. From then on a program on your computer keeps it up to date while
+chats work, with no tokens: it saves what the board shows into a private Sheet of yours, and the page reads that twice a minute. It says how old it is. A chat in the cloud can't save there.

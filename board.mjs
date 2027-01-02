@@ -5,7 +5,7 @@
 // From a terminal it runs there until Ctrl+C. Started by a program, such as an agent, it goes on by itself
 // and gives the address back. Ten minutes after the last page closed it ends. It changes nothing in the project.
 // The play button may start the person's app: lib/app.mjs says which command, and that they have to allow it once. It ends with the board.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -15,6 +15,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { answers as answering, app, named } from './lib/app.mjs';
 import { board, inside, where, page as whole } from './lib/board.mjs';
+import { stand } from './lib/pulls.mjs';
 
 const test = Boolean(process.env.AEP_TEST_ROOT);
 const IDLE = test && Number(process.env.AEP_BOARD_IDLE) || 10 * 60_000;
@@ -34,15 +35,6 @@ function open(what) {
 }
 
 const PULLS = test && Number(process.env.AEP_BOARD_PULLS) || 25_000;
-/** How pull requests stand, all asked in one go of the `gh` that is signed in here; null where it can't say. Only names and numbers go out. */
-const stand = (urls) => new Promise((done) => {
-  const query = `{${urls.map((url, i) => { const [, owner, name, number] = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/.exec(url); return `p${i}: repository(owner: "${owner}", name: "${name}") { pullRequest(number: ${number}) { state isDraft } }`; }).join(' ')}}`;
-  const played = test && process.env.AEP_GH;
-  execFile(played ? process.execPath : 'gh', [...(played ? [played] : []), 'api', 'graphql', '-f', `query=${query}`], { cwd: os.tmpdir(), windowsHide: true, timeout: 10_000 }, (_, text) => {
-    // One that it may not see is missing from the answer, and the others are there.
-    try { const { data } = JSON.parse(text); done(new Map(urls.flatMap((url, i) => { const its = data[`p${i}`]?.pullRequest; return /^(OPEN|CLOSED|MERGED)$/.test(its?.state) ? [[url, its.state === 'OPEN' && its.isDraft ? 'draft' : its.state.toLowerCase()]] : []; }))); } catch { done(null); }
-  });
-});
 
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', ...Object.fromEntries(['md', 'txt', 'csv', 'log'].map((name) => [name, 'text/plain; charset=utf-8'])) };
 /** What a page of the project may bring along from its own folder. */
@@ -104,7 +96,7 @@ function serve(port) {
       if (tries?.file || list) files.set(name, list ?? [tries.file]);
       if (tries) views.set(name, tries);
       if (list) one.files = list.map((file) => ({ name: path.basename(file), at: Math.round(fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) }));
-      if (pulls.has(one.pull)) one.pulled = pulls.get(one.pull);
+      if (pulls.has(one.pull)) Object.assign(one, { pulled: pulls.get(one.pull).how, checks: pulls.get(one.pull).checks });
       if (name === `iteration ${state.current}` && can && tries?.url === can.url) {
         const at = runs.state() ?? { at: answers.get(tries.url) ? 'there' : 'off' };
         return { ...one, ...(answers.get(tries.url) ? { tries: tries.url } : {}), app: at };
@@ -118,7 +110,7 @@ function serve(port) {
   const every = () => [...(state?.iterations ?? []).flatMap((one) => [one, ...one.cards]), ...(state?.loose ?? [])];
   /** Asks GitHub: soon after a change here, else now and then, and never again about one that is merged or closed. */
   const pull = async () => {
-    const urls = [...new Set(every().map((one) => one.pull))].filter((url) => url && !/^(merged|closed)$/.test(pulls.get(url))).slice(0, 50);
+    const urls = [...new Set(every().map((one) => one.pull))].filter((url) => url && !/^(merged|closed)$/.test(pulls.get(url)?.how)).slice(0, 50);
     asked = Date.now(); wait = PULLS;
     if (!urls.length || asking) return;
     asking = true;

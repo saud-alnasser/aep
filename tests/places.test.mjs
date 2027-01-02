@@ -44,7 +44,8 @@ test('all else of AEP\'s, and a way round through a link or a name, is asked abo
   at.home({ 'wishes.md': 'w', 'notes/a.md': 'n', 'outside/ana-x/jobs/a.md': 'j', 'state/page.json': '{}', 'held/x/a.txt': 'x' });
   fs.mkdirSync(path.join(at.env.HOME, 'docs'), { recursive: true }); fs.writeFileSync(path.join(at.env.HOME, 'docs/thesis.md'), 'theirs');
   at.put({ '.aep/jobs/a.md': 'j', '.aep/notes/a.md': 'n', '.aep/rules.md': 'r', '.aep/scratch/a.txt': 'x', '.aep/held.md': 'x' });
-  asks(at, 'rm ~/.aep/wishes.md', 'rm -rf ~/.aep/notes', 'rm -rf ~/.aep/outside', 'rm -rf ~/.aep', 'rm -rf ~/.aep/held/../notes', 'rm .aep/jobs/a.md', 'rm .aep/notes/a.md', 'rm .aep/rules.md', 'rm .aep/held.md', 'rm -rf .aep', 'rm -rf ~/.aep/held/x ~/docs', 'rm -rf ~/.aep/held/x && npm publish', 'rm -rf $NAME/.aep/held');
+  asks(at, 'rm ~/.aep/wishes.md', 'rm -rf ~/.aep/notes', 'rm -rf ~/.aep/outside', 'rm -rf ~/.aep', 'rm -rf ~/.aep/held/../notes', 'rm .aep/jobs/a.md', 'rm .aep/notes/a.md', 'rm .aep/rules.md', 'rm .aep/held.md', 'rm -rf .aep', 'rm -rf ~/.aep/held/x ~/docs', 'rm -rf ~/.aep/held/x && npm publish');
+  first(at, /Write the path out in full/, 'rm -rf $NAME/.aep/held'); // nobody can say yes to a place that can't be read
   fs.symlinkSync(path.join(at.env.HOME, 'docs'), path.join(at.env.AEP_HOME, 'held/docs'), 'junction');
   asks(at, 'rm ~/.aep/held/docs/thesis.md', 'rm -rf ~/.aep/held/docs/*');
 });
@@ -120,7 +121,10 @@ test('what the project built has a way out of the place for originals', () => {
   at.git('worktree', 'add', '-q', '-b', 'job', path.join(at.root, job));
   at.put({ 'private/thesis.pdf': 'theirs' });
   at.home({ 'held/theirs-1/target/app.bin': 'x', 'held/theirs-1/bundle/app.bin': 'x', 'held/theirs-2/thesis.pdf': 'theirs' });
-  first(at, /original from elsewhere[\s\S]*Move it back to where it was/, `rm -rf ${H}/theirs-1`, `rm -rf ${H}/theirs-1/target`);
+  first(at, /original from elsewhere[\s\S]*Move it back to where it was/, `rm -rf ${H}/theirs-1`);
+  // What a build makes again is no original, also where its work folder is gone and it can't go back.
+  at.home({ 'held/theirs-3/target/debug/app.pdb': 'x', 'held/theirs-3/node_modules/a/index.js': 'x' });
+  passes(at, `rm -rf ${H}/theirs-1/target`, `rm -rf ${H}/theirs-3`);
   // Back in its work folder, as that line says, it is judged as what lies there.
   const back = [`mv ${H}/theirs-1/target ${job}/`, `mv ${H}/theirs-1/bundle ${job}/bundle`];
   passes(at, ...back);

@@ -206,7 +206,7 @@ test('each thread stands as Claude Code says it does, one that waits for a yes f
   const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   started.push(other);
   const runs = (pid, sessionId, status, more = {}) => fs.writeFileSync(path.join(folder, `${pid}.json`), JSON.stringify({ pid, sessionId, cwd: at.root, status, entrypoint: 'claude-desktop', name: 'List for the baker', bridgeSessionId: 'session_01Xy', ...more }));
-  const list = () => at.see().loose.map((one) => [one.title, one.thread, one.say]);
+  const list = () => at.see().loose.map((one) => one.title);
   runs(process.pid, 's1', 'busy');
   at.note('SessionStart', { source: 'startup' }, { CLAUDE_CODE_BRIDGE_SESSION_ID: '' });
   at.begin();
@@ -228,15 +228,24 @@ test('each thread stands as Claude Code says it does, one that waits for a yes f
   // A word that isn't known is no state of Claude Code's: what the record says counts.
   runs(process.pid, 's1', 'dreaming');
   assert.equal(at.card(ORDERS).thread, 'works');
-  // One without a card, one in another project, and one without a screen.
+  // One that works on no job here makes no card, whatever it is called and however it stands: it may belong to another project.
   runs(other.pid, 's2', 'busy', { name: 'Which card provider' });
-  assert.deepEqual(list(), [['Which card provider', 'works', '']]);
+  assert.deepEqual(list(), []);
   runs(other.pid, 's2', 'waiting', { name: 'Which card provider', waitingFor: 'input needed' });
-  assert.deepEqual(list(), [['Which card provider', 'needs', 'Waits for you in its thread']]);
+  assert.deepEqual(list(), []);
   runs(other.pid, 's2', 'busy', { name: 'Elsewhere', cwd: at.top });
   assert.equal(list().length, 0);
   runs(other.pid, 's2', 'busy', { name: 'Headless', entrypoint: 'sdk-cli' });
   assert.equal(list().length, 0);
+  // With a job of its own, that one is the card: its words, and how the chat stands.
+  at.git('worktree', 'add', '-q', '-b', '15-oven', '.aep/worktrees/15-oven', 'main');
+  at.put({ '.aep/worktrees/15-oven/.aep/jobs/15-oven.md': job('A new oven', 'none', '', 'measure the door') });
+  const line = path.join(at.top, 'two.jsonl');
+  fs.writeFileSync(line, `${JSON.stringify({ type: 'assistant', uuid: 'o1', timestamp: new Date().toISOString(), cwd: at.root, message: { role: 'assistant', content: [{ type: 'tool_use', id: 'o1', name: 'Write', input: { file_path: path.join(at.root, '.aep/worktrees/15-oven/a.mjs'), content: '1' } }] } })}\n`);
+  at.note('SessionStart', { source: 'startup', session_id: 's2', transcript_path: line }, { CLAUDE_PID: String(other.pid) });
+  runs(other.pid, 's2', 'busy', { name: 'Which card provider' });
+  const oven = at.see().loose[0];
+  assert.deepEqual([oven.title, oven.say, oven.thread, oven.now, oven.chats.length], ['A new oven', 'measure the door', 'works', 1, 1]);
   // Its program is gone without a word, as after a crash.
   at.note('SessionStart', { source: 'resume' }, { CLAUDE_PID: '999999' });
   fs.rmSync(path.join(folder, `${process.pid}.json`));
@@ -264,6 +273,15 @@ test('an agent has the colour of what it does: by its kind, or by what it last d
     at.note('SubagentStart', { agent_id: id, agent_type: type });
   }
   assert.deepEqual(kinds(), ['build', 'check', 'research', 'some']);
+  // What one is for comes from the few words it was started with, and all that were ever there are counted.
+  fs.writeFileSync(path.join(folder, 'agent-b.meta.json'), JSON.stringify({ agentType: 'second-reader', description: 'Read the list once' }));
+  assert.deepEqual(at.card(ORDERS).crew.flatMap((one) => one.task ?? []), ['Read the list once']);
+  assert.deepEqual([at.card(ORDERS).now, at.card(ORDERS).helped], [4, 3]);
+  at.note('SubagentStop', { agent_id: 'a' }); at.note('SubagentStop', { agent_id: 'b' });
+  assert.deepEqual([at.card(ORDERS).now, at.card(ORDERS).helped], [2, 3]);
+  // The chat is gone without a word: none of its helpers works on.
+  at.note('SessionStart', { source: 'resume' }, { CLAUDE_PID: '999999' });
+  assert.deepEqual([at.card(ORDERS).now, at.card(ORDERS).helped], [undefined, 3]);
 });
 
 test('what an agent does at this moment comes from the last tool it used, and one that is silent for a while is quiet', async () => {
@@ -467,7 +485,7 @@ test('a file in the middle of being written changes nothing', async () => {
   assert.deepEqual(seen.map(Boolean), [false, false, true]);
 });
 
-test('without a finish line: the open jobs, and the chats too; outside Git no note', async () => {
+test('without a finish line: the open jobs, and no card for a chat without one; outside Git no note', async () => {
   const at = await shop();
   for (const one of ['finish.md', 'iterations.md', 'features']) fs.rmSync(path.join(at.root, '.aep', one), { recursive: true });
   at.note('SessionStart', { source: 'startup', cwd: at.top });
@@ -476,7 +494,7 @@ test('without a finish line: the open jobs, and the chats too; outside Git no no
   assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'state/board')));
   at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
   const its = at.see();
-  assert.deepEqual([its.name, its.iterations, its.loose[0].title], ['shop', [], 'A new door']);
+  assert.deepEqual([its.name, its.iterations, its.loose.map((one) => one.title)], ['shop', [], ['A new door']]);
 });
 
 test('a pull request that is opened while the board looks is seen, also when its command and its answer come apart', async () => {
@@ -526,6 +544,18 @@ test('a chat that says it is busy and wrote nothing for long is not at work, and
   // Somebody who is waited for may be away for hours, on a computer that runs that long.
   says('waiting', Math.min(3600_000, os.uptime() * 500)); assert.equal(at.card(ORDERS).ask, 'Needs your permission');
   says('waiting', (os.uptime() + 3600) * 1000); assert.notEqual(at.card(ORDERS).thread, 'needs');
+});
+
+test('a chat whose file is being written over at that moment still runs', async (t) => {
+  const { running } = await import('../lib/board.mjs');
+  const at = await shop();
+  const before = process.env.CLAUDE_CONFIG_DIR; process.env.CLAUDE_CONFIG_DIR = at.env.CLAUDE_CONFIG_DIR;
+  t.after(() => { if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = before; });
+  const file = path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions', `${process.pid}.json`); fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: 's1', cwd: at.root, status: 'busy' }));
+  const real = fs.readFileSync; let empty = 2;
+  t.mock.method(fs, 'readFileSync', (one, ...rest) => (one === file && empty-- > 0 ? '' : real(one, ...rest)));
+  assert.equal(running().get('s1')?.status, 'busy');
 });
 
 test('the notes stay small, and a hook that gets nonsense says nothing', async () => {
@@ -644,7 +674,7 @@ test('the set-up brings the board and its notes in, changes nothing the second t
   const set = (...more) => { const its = at.run('setup.mjs', {}, more); assert.equal(its.code, 0, its.err); return its.out; };
   const noted = () => Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).hooks ?? {}).filter(([, list]) => JSON.stringify(list).includes('note.mjs')).map(([name]) => name).sort();
   set();
-  assert.deepEqual(noted(), ['SessionEnd', 'SessionStart', 'Stop', 'SubagentStart', 'SubagentStop']);
+  assert.deepEqual(noted(), ['SessionEnd', 'SessionStart', 'Stop', 'SubagentStart', 'SubagentStop', 'UserPromptSubmit']);
   for (const name of ['board.mjs', 'lib/board.mjs', 'lib/board/live.js', 'claude/hooks/note.mjs']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'six', name)), name);
   assert.match(set(), /Nothing to change/);
   set('--away');
@@ -670,7 +700,13 @@ test('a pull request shows how it stands at GitHub: asked in one go, never guess
   const stands = (its) => [ORDERS, 'Pay by card'].map((name) => at.cards(its)[name].pulled);
   const until = async (want) => { const told = await live(port, (its) => JSON.stringify(stands(its)) === JSON.stringify(want)); return told.at(-1); };
   await until(['open', 'draft']);
-  assert.equal([...new Set(questions())].length, 1);
+  // Its checks: one of them failed, one still runs, all passed; a job without a step never began, so it isn't called failed.
+  const ran = (...its) => ({ 43: { state: 'OPEN', isDraft: false, commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: its.map(([status, conclusion, steps = 1]) => ({ status, conclusion, steps: { totalCount: steps } })) } } } }] } }, 44: { state: 'OPEN', isDraft: true } });
+  for (const [want, ...its] of [['running', ['COMPLETED', 'SUCCESS'], ['IN_PROGRESS', null]], ['failed', ['COMPLETED', 'FAILURE'], ['IN_PROGRESS', null]], ['unstarted', ['COMPLETED', 'FAILURE', 0]], ['passed', ['COMPLETED', 'SUCCESS'], ['COMPLETED', 'SKIPPED', 0]]]) {
+    says(ran(...its));
+    await live(port, (board) => at.cards(board)[ORDERS].checks === want);
+  }
+  assert.equal([...new Set(questions())].length, 1, 'always the same question');
   assert.match(questions()[0], /number: 43\).*number: 44\)|number: 44\).*number: 43\)/);
   // One is merged, and the other can't be seen just now: its last state stays.
   says({ 43: { state: 'MERGED', isDraft: false } });
@@ -724,6 +760,12 @@ test('the chat of its project is known from its own wake, never from words that 
   assert.equal(chat(), undefined);
   at.chat.person(wake('chan_01Shop'));
   assert.equal(chat(), 'https://claude.ai/code/project/chan_01Shop');
+  // A chat of another Claude project that began in this folder, and did nothing here, later than the other.
+  const line = path.join(at.top, 'two.jsonl');
+  fs.writeFileSync(line, `${JSON.stringify({ type: 'user', uuid: 'w1', timestamp: new Date().toISOString(), cwd: at.root, message: { role: 'user', content: wake('chan_02Other') } })}\n`);
+  at.note('SessionStart', { source: 'startup', session_id: 's2', transcript_path: line });
+  const its = at.see();
+  assert.deepEqual([its.chat, its.loose], ['https://claude.ai/code/project/chan_01Shop', []]);
 });
 
 test('the page names no movement twice, and calls nothing that is not there', async () => {
@@ -900,4 +942,63 @@ test('a finished job whose page is gone leaves its line done, and no older folde
   const its = at.see();
   assert.deepEqual([where(at.cards(its)[ORDERS]), at.cards(its)[ORDERS].jobs, its.loose], [[3, 'done'], undefined, []]);
   assert.deepEqual(where(at.card('Pay by card')), [0, 'next']);
+});
+
+test('a chat that only looks into a work folder is not on its card, nor one that runs its program for something else', async () => {
+  for (const line of [`cat ${TREE}/.aep/jobs/12-orders.md 2>/dev/null`, `cd ${TREE}; git status --short; git log -2; cat a.mjs | head -3`, `W=${TREE}; git -C $W diff --stat main | tail -5`, `node "${TREE}/a.mjs" up`, `cat > notes.md <<'E'\nIt stands in ${TREE}\nE`]) {
+    const its = await shop(); its.begin(); its.put({ [`${TREE}/a.mjs`]: '' }); fs.writeFileSync(its.record, ''); its.note('SessionStart', { source: 'startup' });
+    its.chat.ran(line);
+    assert.deepEqual([its.card(ORDERS).now, its.card(ORDERS).chats], [undefined, undefined], line);
+    its.chat.ran(`cd ${TREE} && git commit -qm a --allow-empty`);
+    assert.equal(its.card(ORDERS).now, 1, line);
+  }
+});
+
+test('lines that the person has not agreed to are marked as a suggestion, and no more once they have', async () => {
+  const at = await shop({ '.aep/finish.md': PAGE.replace(/- agreed: .*/, '- agreed: not yet') });
+  at.begin();
+  assert.deepEqual(['Pay by card', ORDERS, MAIL].map((one) => at.card(one).draft), [true, undefined, undefined]);
+  at.put({ '.aep/finish.md': PAGE });
+  assert.equal(at.card('Pay by card').draft, undefined);
+});
+
+test('a repair release in work has its own place in the line, with its jobs as cards, and is green once it is out', async () => {
+  const mends = (title) => job(title, 'none', '- release: 2.0.1\n');
+  const at = await shop({ '.aep/finish.md': PAGE.replace(/- agreed: .*/, '- agreed: not yet'), '.aep/jobs/done/20-till.md': mends('The till counts right') });
+  folder(at, '21-door', '.aep/worktrees/21-door', { '.aep/jobs/21-door.md': mends('The door shuts') });
+  const line = (its) => its.iterations.filter((one) => !/^(next|later)$/.test(one.name)).map((one) => [one.name, one.tag, Boolean(one.out)]);
+  let its = at.see();
+  assert.deepEqual(line(its), [['i1', '2.0.0', true], ['v2.0.1', '2.0.1', false], ['i2', '2.1.0', false]]);
+  assert.equal(its.current, 'v2.0.1', 'what is in work is shown first, not what nobody agreed to');
+  assert.deepEqual(its.iterations[1].cards.map((one) => [one.title, one.state]).sort(), [['The door shuts', 'work'], ['The till counts right', 'done']]);
+  assert.equal(its.loose.length, 0);
+  // The iteration is agreed: that is what is in work, and the repair stays before it.
+  at.put({ '.aep/finish.md': PAGE });
+  assert.equal(at.see().current, 'i2');
+  at.put({ '.aep/iterations.md': '# Iterations\n\n- i1, accepted 2027-01-01, out as 2.0.0: breads and orders. After it 2.0.1: repairs.\n' });
+  its = at.see();
+  assert.deepEqual(line(its)[1], ['v2.0.1', '2.0.1', true]);
+  assert.ok(its.iterations[1].cards.some((one) => one.title === 'The till counts right' && one.state === 'done'));
+});
+
+test('small work counts in its iteration without flooding it: one alone is a card, several are one card that lists them', async () => {
+  const small = (title, of = 'i2') => `# ${title}\n\n## goal\n\n- serves: none\n- release: ${of}\n`;
+  const at = await shop({ '.aep/jobs/done/a-typo.md': small('A typo on the door') });
+  const now = () => at.see().iterations.find((one) => one.name === 'i2');
+  const before = now();
+  assert.deepEqual(before.cards.filter((one) => /typo|Small/.test(one.title)).map((one) => [one.title, one.state]), [['A typo on the door', 'done']]);
+  assert.equal(before.all, 4, 'the lines that were agreed to are counted, and nothing beside them');
+  folder(at, 'the-total', '.aep/worktrees/the-total', { '.aep/jobs/the-total.md': small('The total is a cent off') });
+  const both = now().cards.filter((one) => /typo|Small|cent/.test(one.title));
+  assert.equal(both.length, 1);
+  assert.equal(both[0].title, 'Small work'); assert.equal(both[0].jobs, 2); assert.equal(both[0].over, 1); assert.notEqual(both[0].state, 'done');
+  assert.deepEqual(both[0].tasks.map((one) => [one.title, one.state]).sort(), [['A typo on the door', 'done'], ['The total is a cent off', 'begun']]);
+  assert.equal(at.see().loose.length, 0);
+  // A page that grew is work of its own.
+  folder(at, 'a-shop-sign', '.aep/worktrees/a-shop-sign', { '.aep/jobs/a-shop-sign.md': `${small('A shop sign')}\n## proof\n\n- it is lit at night\n` });
+  assert.ok(now().cards.some((one) => one.title === 'A shop sign'));
+  // The same in a repair release.
+  at.put({ '.aep/jobs/done/x.md': small('A door handle', '2.0.1'), '.aep/jobs/done/y.md': small('A window', '2.0.1') });
+  const repair = at.see().iterations.find((one) => one.name === 'v2.0.1');
+  assert.deepEqual(repair.cards.map((one) => [one.title, one.state, one.jobs]), [['Small work', 'done', 2]]);
 });

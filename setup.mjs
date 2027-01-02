@@ -51,6 +51,7 @@ const hook = (name, ...more) => ({ type: 'command', command: slashes(process.exe
 const note = { ...hook('note.mjs'), async: true };
 const HOOKS = {
   SessionStart: [{ hooks: [hook('start.mjs', 'rules'), hook('start.mjs', 'notes'), hook('start.mjs', 'job'), note] }],
+  UserPromptSubmit: [{ hooks: [note] }],
   SubagentStart: [{ hooks: [hook('start.mjs', 'rules'), hook('start.mjs', 'notes'), hook('start.mjs', 'job'), note] }],
   SubagentStop: [{ hooks: [note] }],
   PreToolUse: [{ matcher: 'Bash|PowerShell|mcp__.*', hooks: [hook('wall.mjs')] }],

@@ -24,19 +24,19 @@ what it lets through is not a yes. Only its setup changes AEP's own files, never
 
 ## A job
 
-**Whatever changes a project's files gets its own work folder and branch,** a small fix too:
-`git worktree add -b <job>
-.aep/worktrees/<job> <main branch>`. Work in it from outside: `git -C <folder> …`, and all else
-in brackets, `(cd <folder> && npm test)`. Your chat stands in one already, also Claude Code's: use that.
+**Whatever changes a project's files is a job,** a small fix too, so that the Board counts it:
+`node "<AEP>/lib/job.mjs" "<what was asked, in a few words>"` makes its work folder, its branch and its page,
+and says how it ends. Work in it from outside: `git -C <folder> …`, and all else
+in brackets, `(cd <folder> && npm test)`. Your chat stands in a work folder already: add `--here`.
 
-**A small fix:** do it. One question at most, only if the answer changes the result.
+**A small fix:** do it; its page needs no more. One question at most, only if the answer changes the result.
 
-**Anything larger has a page, `.aep/jobs/<name>.md`:** goal, limits, proof, each decision when
+**Anything larger fills its page, `.aep/jobs/<name>.md`:** goal, limits, proof, each decision when
 it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
-finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
+finished step, on the job's branch. The goal became another one: rename your chat to it, if you can.
 
-**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, a page for each it has. How: `work/finish-line.md`. A small fix needs neither.
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, a page for each it has. How: `work/finish-line.md`.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
 `worktrees` and `~/.aep/held` you clear without asking. The
@@ -64,21 +64,22 @@ that, committed, brought in, its programs stopped, and its work folder gone:
 you know of that ordinary use would meet, or that gives a wrong answer without a word, you repair; a rare and harmless
 one may go in, named in a line.
 
-Each change says in one line, in its pull request or its merge: `Merge risk: low, medium or
+Each change says in its pull request or its merge: `Merge risk: low, medium or
 high, because …`. Low: it can be taken back and nobody would notice, such as a clearer name inside
-the code. Medium: people could meet the mistake or see a change, such as a list in another order. High: it
-can't be taken back or costs money, such as old orders rewritten. Never low: saved data, sign-in, what others build on, and what nobody can check. Before
-a change goes by itself into a project that is live or used, the agent `risk-reader` says
-its risk too, and the higher word counts.
+the code. Medium: people could meet the mistake or see a change, such as a list in another order. High: many would
+meet it at once, such as every screen rebuilt. Never low: saved data, sign-in, what others build on, and what nobody can check.
+What can't be taken back is no risk: it waits, as above.
 
-- Their own project, neither live nor used by others: it goes in by itself.
-- Their own, live or used: by itself up to the risk in `.aep/project.md`, `auto-merge: low`
-  where nothing stands there. Above that it waits for their yes.
-- Someone else's: sending it waits for the person's yes, always. After that, one with AEP
-  merges by its own `auto-merge`; one without waits.
-- High risk waits everywhere. You can't tell which it is: ask once, and until then it waits.
-  A new project that holds nothing yet is neither live nor used.
+**Who decides about a merge** the start of your chat says. Ask about none that goes in.
+
+- Someone else's project asks, unless its own rules let that risk in.
+- Theirs: neither live nor used by others, all goes in. Used, not live: high asks. Live, not used: medium too.
+  Both: all asks, but for low where main only collects. Written nowhere counts as both.
+- A release asks.
+- Not named here: ask only if it could hurt people who use it.
 - They said not to: leave it on its branch.
+
+Where the answer hangs on the risk, the agent `risk-reader` says it too, and the higher word counts.
 
 **One look with fresh eyes before it goes in, for every change that isn't small.** Small:
 a few lines for one purpose, and no new part; saved data, deleting, money, sign-in, data about people and what
@@ -141,7 +142,7 @@ step, and again after a shortened chat.
 - `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
 - `work/half-built.md`: a project that already does something gets its first finish line, moves up in AEP, or has old plans
 - `work/helpers.md`: a helper or a thread is about to start and needs a model, a model failed twice, large work gets its estimate, or usage runs low
-- `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the Board is wanted in Claude or on the phone
+- `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the Board is to be set up or seen in Claude
 - `work/someone-elses-project.md`: the project belongs to someone else: a job there begins, its rules are read, or something is about to be sent to it
 - `work/try-the-app.md`: something a person can see or use was changed and is to be tried, or nobody knows how to start the project or run its tests
 - `work/with-others.md`: other people change the project too, or something of it goes onto a board, an issue or a pull request

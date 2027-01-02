@@ -1,19 +1,19 @@
 // A throwaway project with a home of its own and a chat's record, all invented.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { room } from './room.mjs';
 
 export const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function toy({ address = 'ana/shop', files = {} } = {}) {
-  const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'aep-')));
+  const top = room();
   const root = path.join(top, 'shop');
   const record = path.join(top, 'chat.jsonl');
   const put = (its, folder = root) => { for (const [name, text] of Object.entries(its)) { const file = path.join(folder, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); } };
   const env = { ...process.env, AEP_TEST_ROOT: top, HOME: path.join(top, 'home'), USERPROFILE: path.join(top, 'home'), AEP_HOME: path.join(top, 'home/.aep'), CLAUDE_CONFIG_DIR: path.join(top, 'home/.claude'), AEP_GH: path.join(top, 'gh.mjs'), GH_CONFIG_DIR: path.join(top, 'gh'), GIT_CONFIG_GLOBAL: path.join(top, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
-  for (const name of ['NODE_TEST_CONTEXT', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_BRIDGE_SESSION_ID']) delete env[name]; // what the chat that runs the tests is
+  for (const name of ['NODE_TEST_CONTEXT', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'NoDefaultCurrentDirectoryInExePath']) delete env[name]; // what the chat that runs the tests is
   const git = (...args) => { const run = spawnSync('git', args, { cwd: root, env, encoding: 'utf8' }); if (run.status) throw new Error(`git ${args.join(' ')}: ${run.stderr}`); return run.stdout.trim(); };
   put({ gitconfig: '[user]\n\tname = Ana\n\temail = ana@example.com\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n', 'gh/hosts.yml': 'github.com:\n    git_protocol: https\n    users:\n        ana:\n    user: ana\n', 'gh.mjs': 'console.log("")\n' }, top);
   put({ 'package.json': '{ "name": "shop", "version": "1.2.0" }\n', 'src/total.mjs': 'export const total = 1;\n', '.gitignore': 'node_modules/\n.env\nprivate/\n', ...files });
