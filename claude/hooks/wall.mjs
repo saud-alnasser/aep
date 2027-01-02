@@ -11,7 +11,14 @@ const SLOW = 'AEP held this: it could not look at the command, because Git or th
 
 if (!isMainThread) {
   // In a thread of its own, so that no slow answer can keep the clock from being looked at.
-  try { const { look } = await import('../../lib/look.mjs'); parentPort.postMessage({ no: look(workerData) }); } catch (error) { parentPort.postMessage(/took too long/.test(error?.message) ? { slow: true } : { broken: short(error) }); }
+  try {
+    const { look } = await import('../../lib/look.mjs');
+    const no = look(workerData);
+    // Work that goes on: the Board of the project it is about hears of it, also where the chat stands in another one.
+    const command = workerData.tool_input?.command;
+    if (!no && /\b(commit|merge|push)\b|\bgh\b/.test(command)) try { (await import('../../lib/keep.mjs')).keepFor({ command, cwd: workerData.cwd, powershell: workerData.tool_name === 'PowerShell' }); } catch { /* the board knows less then */ }
+    parentPort.postMessage({ no });
+  } catch (error) { parentPort.postMessage(/took too long/.test(error?.message) ? { slow: true } : { broken: short(error) }); }
 } else {
   const broken = (why) => say('ask', `AEP's look at this command could not run (${why}), so nobody has checked whether it deletes, sends or pays anything.`);
   try {

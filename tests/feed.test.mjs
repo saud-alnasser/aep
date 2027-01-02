@@ -154,6 +154,40 @@ test('the Board keeps itself up to date: no chat is told anything, and what move
   await until(() => note().pid === 0, 'the end where they want none');
 });
 
+test('work on a project from a chat that stands elsewhere keeps that project\'s Board going', async () => {
+  const its = inApp({ ...FINISH('Pay by card'), '.aep/project.md': '- check: node --version\n' });
+  its.feed('sheet', SHEET); its.feed('up', ADDRESS);
+  const state = path.join(its.env.AEP_HOME, 'state/board');
+  const away = path.join(its.top, 'other'); fs.mkdirSync(away); its.git('init', '-q', '-b', 'main', away);
+  const stirs = () => fs.readdirSync(state).filter((one) => /^keep-\w+\.json\.stir$/.test(one)).map((one) => path.join(state, one));
+  const hears = (what, act) => { stirs().forEach((one) => fs.rmSync(one)); act(); assert.equal(stirs().length, 1, what); };
+  const root = its.root.replaceAll('\\', '/');
+  its.run('claude/hooks/note.mjs', { hook_event_name: 'Stop', session_id: 's1', transcript_path: its.record, cwd: away }, [], away);
+  assert.deepEqual(stirs(), [], 'the hooks know only where the chat stands');
+  hears('a job begins', () => assert.equal(its.run('lib/job.mjs', {}, ['A bell']).err, ''));
+  const work = `${root}/.aep/worktrees/a-bell`;
+  hears('a commit', () => assert.equal(its.wall(`git -C ${work} commit -qm x`, { cwd: away }), null));
+  hears('a check', () => { its.git('-C', work, 'add', '-A'); its.git('-C', work, 'commit', '-qm', 'page'); assert.match(its.run('lib/check.mjs', {}, [work], away).out, /Passed/); });
+  hears('a merge', () => assert.equal(its.wall(`cd ${root} && git merge a-bell`, { cwd: away }), null));
+  const note = () => JSON.parse(fs.readFileSync(stirs()[0].replace(/\.stir$/, ''), 'utf8'));
+  await until(() => titles(column(sheet(its).sheets.shop)).includes('A bell') || note().saved, 'the program saved it');
+  stirs().forEach((one) => fs.rmSync(one)); its.wall('git status', { cwd: its.root }); assert.deepEqual(stirs(), [], 'a look is no work');
+  its.feed('up', 'none'); await until(() => note().pid === 0, 'its end').catch(() => {});
+});
+
+test('a job that is done says what its project\'s Board still needs, wherever the chat stands', () => {
+  const its = inApp({ ...FINISH('Pay by card'), '.aep/jobs/new-aep.md': '# Newer AEP\n\n## goal\n\n- serves: none\n' });
+  its.list(`- shop: ${its.root.replaceAll('\\', '/')}\n`);
+  const away = path.join(its.top, 'other'); fs.mkdirSync(away); its.git('init', '-q', '-b', 'main', away);
+  const done = () => { const { out, err } = its.run('lib/job.mjs', {}, ['done', path.join(its.root, '.aep/jobs/new-aep.md')], away); assert.equal(err, ''); return out; };
+  assert.match(done(), /Once it is in main, with \S+shop as the folder[\s\S]*no Board in Claude yet[\s\S]*don't ask[\s\S]*feed\.mjs/);
+  its.feed('sheet', SHEET); its.feed('up', ADDRESS);
+  assert.doesNotMatch(done(), /Board/, 'it stands and is as new as AEP');
+  fs.writeFileSync(its.notes, fs.readFileSync(its.notes, 'utf8').replace(/"mark": "\w+"/, '"mark": "old"'));
+  assert.match(done(), /Once it is in main[\s\S]*older than AEP/);
+  its.env.CLAUDE_CODE_ENTRYPOINT = 'cli'; assert.doesNotMatch(done(), /Board/);
+});
+
 test('another project in a folder of the same name never shows on this one\'s board', async () => {
   const its = inApp(); live(its);
   its.feed('sheet', SHEET); its.feed('up', ADDRESS);

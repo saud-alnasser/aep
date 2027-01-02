@@ -27,7 +27,12 @@ test('their own project: the table by stage and users', () => {
     ['production', 'two shops\n- release: none', 'goes in, asks, asks'],
     ['production', 'two shops\n- release: none\n- auto-merge: medium', 'goes in, goes in, asks'],
     ['production', 'two shops\n- auto-merge: low', 'asks, asks, asks'],
-    ['alpha', 'none\n- auto-merge: low', 'goes in, goes in, goes in'],
+    // Was: a line counted only where it let more in. A stricter one counts too.
+    ['alpha', 'none\n- auto-merge: low', 'goes in, asks, asks'],
+    ['alpha', 'none\n- auto-merge: medium', 'goes in, goes in, asks'],
+    ['alpha', 'none\n- auto-merge: high', 'goes in, goes in, goes in'],
+    ['beta', 'a few testers\n- auto-merge: low', 'goes in, asks, asks'],
+    ['beta', 'a few testers\n- auto-merge: high', 'goes in, goes in, asks'],
     ['alpha', 'none\n- auto-merge: none', 'asks, asks, asks'],
   ]) assert.equal(answers(shop(`- stage: ${stage}\n- users: ${users}\n`)), want, `${stage}, ${users}`);
 });
@@ -133,7 +138,8 @@ test('what nobody wrote down counts as live and used, and only an empty project 
   for (const [name, at] of [['a list that people read', only({ 'README.md': '- a shop in the old town\n'.repeat(40) })], ['a version is out', only({ 'README.md': '# A shop\n' }, 'v3.0.0')], ['it goes online', only({ 'README.md': '# A shop\n', ...workflow(MAIN, DEPLOY) })], ['settings', only({ '.config/shop.toml': 'a = 1\n' })]]) assert.equal(answers(at), 'asks, asks, asks', name);
   // Main's lines count, not what a branch says of itself.
   const sly = shop('- stage: production\n- users: two shops\n', TAGS); sly.git('switch', '-qc', 'sly'); sly.put({ '.aep/project.md': '- stage: pre-alpha\n- users: none\n' }); sly.git('commit', '-qam', 'so');
-  assert.equal(answers(sly), 'goes in, asks, asks');
+  // Was: low risk went in by main's line, and with it the new one. Now the change of that line asks.
+  assert.equal(answers(sly), 'asks, asks, asks');
   const more = shop('- stage: production\n- users: two shops\n', workflow(MAIN, DEPLOY)); more.git('switch', '-qc', 'more'); more.put({ '.aep/project.md': '- stage: production\n- users: two shops\n- release: own step\n- auto-merge: high\n' });
   assert.equal(answers(more), 'asks, asks, asks'); more.git('commit', '-qam', 'so'); assert.equal(answers(more), 'asks, asks, asks');
   for (const [users, want] of [['no users yet', 'goes in, goes in, goes in'], ['just me', 'goes in, goes in, goes in'], ...['my sister', 'me and a few testers', 'only me and two shops', 'nobody but two testers'].map((one) => [one, 'goes in, goes in, asks']), ['only the person, since 2027-01-02', 'goes in, goes in, goes in']]) assert.equal(answers(shop(`- stage: beta\n- users: ${users}\n`)), want, users);
@@ -144,4 +150,41 @@ test('what nobody wrote down counts as live and used, and only an empty project 
   const host = shop('- stage: production\n- users: none\n', { 'vercel.json': '{}' });
   assert.match(host.says(), /Not written in \.aep\/project\.md: release/);
   assert.doesNotMatch(shop('- stage: beta\n- users: none\n').says(), /Not written/);
+});
+
+test('a change that loosens what waits for a yes asks, whatever its risk and where it stands', () => {
+  const TAGS = workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY);
+  const turned = (was, now, files = {}) => { const at = shop(was, { '.aep/rules.md': '# Rules\n\nA release waits for their yes.\n', ...files }); at.git('switch', '-qc', 'turn'); at.put(now); at.git('add', '-A'); at.git('commit', '-qm', 'turn'); return at; };
+  const page = (was, now, files) => turned(was, { '.aep/project.md': now }, files);
+  const LIVE = '- stage: production\n- users: two shops\n- auto-merge: low\n';
+  for (const [name, was, now, files] of [
+    ['the stage', LIVE, LIVE.replace('production', 'beta'), TAGS],
+    ['the users', LIVE, LIVE.replace('two shops', 'none'), TAGS],
+    ['auto-merge, raised', LIVE, LIVE.replace('low', 'high'), TAGS],
+    ['auto-merge, a stricter line gone', '- stage: beta\n- users: none\n- auto-merge: low\n', '- stage: beta\n- users: none\n'],
+    ['the release', `${LIVE}- release: every merge\n`, `${LIVE}- release: own step\n`],
+    ['each merge a package, and then not', '- stage: beta\n- users: none\n- release: every merge, a package\n', '- stage: beta\n- users: none\n- release: none\n'],
+    ['a line taken out, so that the next change could write it anew', '- stage: beta\n- users: two shops\n', '- stage: beta\n'],
+    ['auto-merge beside users that are written for the first time', '- stage: beta\n- auto-merge: none\n', '- stage: beta\n- users: none\n'],
+  ]) { const at = page(was, now, files); assert.match(at.says('low'), /^asks, because this change loosens what waits for their yes/, name); assert.equal(answers(at), 'asks, asks, asks', name); }
+  // Stricter, other lines, and the same lines in another order loosen nothing, nor does what the README says and nobody had written yet.
+  for (const [name, was, now] of [
+    ['stage and users for the first time', '- check: a\n', '- check: a\n- stage: beta\n- users: none\n'],
+    ['stricter', '- stage: beta\n- users: none\n', '- stage: production\n- users: none\n- auto-merge: low\n'],
+    ['a line taken out that said nobody', '- stage: beta\n- users: none\n', '- stage: beta\n'],
+    ['another line', '- stage: beta\n- users: none\n', '- users: none\n- stage: beta since 2027-01-02\n- try: a.html\n'],
+  ]) assert.match(page(was, now).says('low'), /^goes in$/, name);
+  // Not committed yet, and the change of another that came into main meanwhile.
+  const open = shop('- stage: beta\n- users: a few testers\n'); open.git('switch', '-qc', 'open'); open.put({ '.aep/project.md': '- stage: beta\n- users: none\n' }); assert.match(open.says('low'), /^asks, .*users/);
+  const late = shop('- stage: beta\n- users: none\n'); late.git('branch', 'late'); late.put({ '.aep/project.md': '- stage: production\n- users: none\n' }); late.git('commit', '-qam', 'live'); late.git('switch', '-q', 'late'); late.put({ 'a.mjs': '1\n' }); late.git('add', '-A'); late.git('commit', '-qm', 'a'); assert.equal(late.says('low'), 'goes in');
+  // What a rule in plain words means no program can tell: the agent gets the lines and one thing to decide.
+  const LOW = '- stage: beta\n- users: none\n';
+  const rules = turned(LOW, { '.aep/rules.md': '# Rules\n\nA release goes out by itself.\n' });
+  assert.match(rules.says('low'), /^asks only if one of these changed lines[\s\S]*was A release waits for their yes\.[\s\S]*is A release goes out by itself\.[\s\S]*none does: goes in$/);
+  // However it is worded, and wherever a rule stands.
+  for (const files of [{ '.aep/rules/money.md': 'Mail to customers is sent at once.\n' }, { 'web/AGENTS.md': 'Payments go through.\n' }, { '.claude/rules/a.md': 'x\n' }]) assert.match(turned(LOW, files).says('low'), /^asks only if/, Object.keys(files)[0]);
+  assert.equal(turned(LOW, { '.aep/rules.md': '# Rules\n\n\nA release waits for their yes.\n', '.aep/notes/a.md': 'A release takes an hour.\n' }).says('low'), 'goes in');
+  // A project that begins with its first pages has nothing to loosen.
+  const young = shop(null); for (const one of ['package.json', 'src/total.mjs']) young.git('rm', '-q', one); young.git('commit', '-qm', 'nothing yet'); young.git('switch', '-qc', 'first'); young.put({ '.aep/project.md': LOW, 'src/a.mjs': '1\n' }); young.git('add', '-A'); young.git('commit', '-qm', 'first'); assert.equal(young.says('low'), 'goes in');
+  assert.match(shop(LOW).says(), /loosens what waits for their yes[\s\S]*whatever its risk/);
 });

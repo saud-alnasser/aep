@@ -53,7 +53,7 @@ Git ignores `scratch/` and `worktrees/`; all else in `.aep/` is committed.
 
 - Look at the free space before a large build or install. **Under 100 GB:** say so, and list
   the leftovers. **Under 50 GB:** clear first, then make the work folder, and no large build before.
-- **`scratch`, `worktrees` and `~/.aep/held/` are yours to clear, and nobody is asked.** Work of AEP or the
+- **`scratch`, `worktrees` and `held`, in the project's `.aep/` and in `~/.aep/`, are yours to clear, and nobody is asked.** Work of AEP or the
   project that is no longer needed goes. Saved nowhere yet, it is still needed: save it first, or set it aside as
   `held/work-…`. Look what such a folder holds before you clear it. Another chat's job that still runs keeps its things.
 - Something of the person's from elsewhere comes in as a copy, and only the copy is deleted. An original

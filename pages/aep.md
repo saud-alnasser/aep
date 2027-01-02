@@ -39,7 +39,7 @@ finished step, on the job's branch. The goal became another one: rename your cha
 **A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, a page for each it has. How: `work/finish-line.md`.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
-`worktrees` and `~/.aep/held` you clear without asking. The
+`worktrees` and `held` there, and `~/.aep/held`, you clear without asking. The
 simplest code that does what was asked. A small part that clearly belongs and was forgotten comes along, and
 you say so; your own new idea doesn't. A small clean-up close by is welcome in their own project, in its own commit.
 
