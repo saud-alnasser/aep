@@ -31,29 +31,19 @@ Git ignores `scratch/` and `worktrees/`; all else in `.aep/` is committed.
 - **Bringing it in** happens in the project's own folder. Somebody's unsaved work there stays
   untouched; it is in the way: say so, and leave the branch.
 - It lives long: clear its old build files now and then. Some tools never do it themselves.
-- **The job is in main:** the folder goes, as the last step, from the project's own folder.
-  1. `node "<AEP>/lib/leftovers.mjs" <the folder>` only looks, and names what is nowhere else.
-     Save what counts. Clear what a build made with its own command, and an `.env` that is
-     only your copy.
-  2. `git worktree remove <the folder>`, never with `--force`; the program says it with what
-     Windows needs for long paths. Git refuses: something is not
-     saved; look what. Then `git branch -d <job>`. After a squash Git refuses that too, and
-     the branch stays.
-  3. Something still lies there on Windows: links between packages, mostly. Look, then take
-     away what is left. Your tries in `.aep/scratch/<job>/` go as well.
-
-  You changed a package in `node_modules` by hand: neither tells you. Save that as a patch.
-  Without a name the first command lists what other jobs left.
+- **The job is in main:** nothing of it is left on this computer. Its programs are stopped, `.aep/scratch/<job>/` is gone, and from the project's own folder
+  `node "<AEP>/lib/leftovers.mjs" <the folder> && git worktree remove <the folder> && git branch -d <job>`. It stops where something is saved nowhere: save what counts, and go on. Never `--force`. After a squash Git keeps the branch:
+  main has all of it, so `git branch -D <job>` is right, and AEP keeps its commits for a while. You changed a package in `node_modules` by hand: save that as a patch first, nothing names it.
+  Without a name the first command lists what other jobs left: that goes too, unless a chat still works there.
 - Claude Code removes the folders it made by itself, and doesn't count ignored files. Copy
   out first what can't be made again, such as `.env`.
 
 ## Space
 
 - Look at the free space before a large build or install. **Under 100 GB:** say so, and list
-  the leftovers. **Under 50 GB:** clear first, then make the work folder, and no large build before.
-- **`scratch`, `worktrees` and `held`, in the project's `.aep/` and in `~/.aep/`, are yours to clear, and nobody is asked.** Work of AEP or the
-  project that is no longer needed goes. Saved nowhere yet, it is still needed: save it first, or set it aside as
-  `held/work-…`. Look what such a folder holds before you clear it. Another chat's job that still runs keeps its things.
+  the leftovers. **Under 50 GB:** clear first.
+- **`scratch`, `worktrees` and `held`, in the project's `.aep/` and in `~/.aep/`, are yours to clear, and nobody is asked.** What is saved nowhere and still counts is saved first. Look what such a folder holds before you clear it. Another chat's job that still runs keeps its things.
+- **What a command would lose, AEP keeps by itself,** in `~/.aep/held/kept-…`: only what Git doesn't have and nobody can make again, never packages or build output. It is 2 GB at most and goes after thirty days. So you need no copy of your own before you delete, and the person no question.
 - Something of the person's from elsewhere comes in as a copy, and only the copy is deleted. An original
   that has to move goes to `held/theirs-…` and from there back, never away. What the
   project built and landed there goes back into a work folder, and is deleted there.

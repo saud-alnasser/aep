@@ -33,4 +33,4 @@ often the better choice.
 
 Search its files, its whole history, and the texts of its pull requests and
 issues, for keys and for private lines. A key that was ever in there is made
-new first. Going public cannot be taken back, so the person presses.
+new first. Going public cannot be taken back: they order it, knowing what the search found.

@@ -12,7 +12,7 @@ The stage says what a mistake would cost, and whom. It adds no step; it changes 
 
 ## What no stage takes away
 
-The person's own saved data is data, also when they are the only one who uses it. No key stands in a file. What cannot be undone waits for them.
+The person's own saved data is data, also when they are the only one who uses it. No key stands in a file.
 
 ## The lines in `.aep/project.md`
 
@@ -22,15 +22,17 @@ The person's own saved data is data, also when they are the only one who uses it
     - check: npm test
     - try: http://localhost:5173/ with `npm run dev`
 
-- **`format`** says how the files in `.aep/` are to be read, and nothing about anybody's release of AEP. Yours is 1: write it when you make the file. Is there a `~/.aep/projects.md`, and the project is the person's own? Then add its line there, `- <name>: <folder>`, at its first job, and say so. An older or the same one is read as it stands. Only the project's owner moves a shared project to a newer one.
+- **`format`** says how the files in `.aep/` are to be read, and nothing about anybody's release of AEP. Yours is 1. An older one is read as it stands.
 - A part may be at another stage than the whole. **Users** means anyone but the person, testers too. A beta may have none.
-- **You propose, only the person moves it,** forward or back. Write a line after they answered, with the date, never their words. A change that lets more in by itself, in these lines or in a rule about a yes, keys or releases, waits for them whatever its risk, also when it touches nothing outside `.aep/`: `node "<AEP>/lib/merge.mjs" <folder> <risk>` says so, and so does the check. Of changed rules it shows you the lines, and you say whether one loosens something; only then you ask.
-- **Not written?** Then it counts as live and used, also when nothing shows a user: unknown is never "nobody". What the README or the rules say counts as said: write the lines, and say so. Else ask once for both, in larger work with your other questions, never in a small fix, and write them after the answer. Only a project that holds nothing yet, no more than a few lines of README, is neither; it is pre-alpha. Where main has these lines, a branch that changes them is still judged by main's.
-- **`auto-merge`** only where it differs from the table below: the highest risk that goes in by itself. Stricter than the table it always counts: `medium` where high risk shall wait, `low` where medium too. A program reads this line alone, so a rule in words that wants a risk to wait needs it too. Higher than the table it counts where the project is live and used and main only collects. Where a merge goes out at once it lets in only what changes nothing but files under `.aep/`. `none`: each merge asks. Only the person sets it. Don't copy the table into a project: AEP brings it along.
+- **They say how it is, or what you see does.** A README, the rules, a shop that takes orders: write the line with the date, and say so. Two things only they decide: that it goes live or public, which their order to
+  launch it says as well, and your own idea to loosen a line so that more goes in without them.
+- **Not written?** Look: version tags, releases, a deploy, something live, stars and issues by others, saved data. Others use it: it counts as used. Nothing shows anybody: it is as it looks, and you write that down.
+  Ask nobody. Where main has these lines, a branch that changes them is still judged by main's.
+- **`auto-merge`** only where it differs from the table below: the highest risk that goes in by itself, as the person wants it. Stricter than the table it always counts; higher only where the project is live and used and main only collects. `none`: each merge asks. A program reads this line alone.
 - **`release`** only where the program can't see it: `every merge`, when what is in main is with the people at once; `own step`, when main collects and something else puts it out; `none`. It reads the checks on GitHub by itself: a deploy at each push to main, a release pull request, a tag.
 - **`check`** is the one command that says whether a change may go into main, under ten minutes. You find it out and write it yourself, once you saw it pass; it counts from main on. A change never makes it weaker; a test that follows a changed wish isn't. Run it as the start of the chat says: then a program holds a merge or a push to main until it passed on those very files. A check that GitHub never began counts for nothing, and this one decides.
 - **`try`** is where the newest state in main can be opened, for the play button of the board: a web address, or an HTML file or a picture inside the project. Leave it out where neither is there. An address on this computer gets the command that starts the app, in just the form above. The board shows the person that command and starts it once they allowed it, so it stays in the foreground, needs no second step and uses made-up data.
-- Look at what can be seen: tags, version number, releases, something live, stars, downloads and issues by others, saved data and migrations. When that no longer fits the lines, say so once.
+- What can be seen no longer fits the lines: set them right, and say so.
 
 ## What goes into main by itself
 
@@ -42,16 +44,17 @@ First: whose project is it? Somebody else's asks, unless its own rules let a ris
 | **live** | low | none; low where main only collects |
 
 - Live is production. Alpha and beta are not.
-- **A merge that only collects in main reaches nobody yet:** the release does, and it asks. Live, used, and each merge goes online at once: then the merge is the release, and it asks, a small one too. So it does where nothing shows how main reaches people: write `release`. It asks at any stage, whatever it changes, where what goes out can't be taken back, such as a version of a package.
-- Before the table: what can't be undone, money, keys and access wait everywhere. High is something else: broad, yet it can be taken back.
+- **A merge that only collects in main reaches nobody yet:** the release does, and it asks. Live, used, and each merge goes online at once: then the merge is the release. So it is at any stage where what goes out can't be taken back, such as a version of a package.
+- A change to nothing but files under `.aep/` reaches nobody and goes in, unless each merge asks or puts something out for good.
+- "Asks" means: unless they ordered it. "Put it live" covers the merge that does it.
 - A check that failed stops a merge in every field.
-- Something this doesn't name: would it reach people who use it, and could they meet a problem? That decides, not caution.
+- Something this doesn't name: could people who use it meet a problem? That decides, not caution.
 
 ## Goals
 
 Under `## goals` in the same file: three to five lines on how one sees that the project goes well, and where useful its parts. Such as: "A guest orders in under a minute." "The shop never sells what it doesn't have."
 
-- Draft them from what is there, and the person corrects them. A change to them waits for the person.
+- Draft them from what is there, and the person corrects them.
 - A guide, never a score: nobody works so that the number looks good. What one iteration must do stands in its finish line, `work/finish-line.md`.
 
 ## When it goes live
@@ -64,4 +67,4 @@ All its files and its whole history are searched first, for keys, private words 
 
 ## In someone else's project
 
-Read it from their releases and rules, fresh for each job. Ask nobody: unclear counts as production. If they use AEP, their own lines count, and you never change them: sending waits for the person's yes, always; after that it merges by the `auto-merge` in their main. Without one it waits, unless their rules say otherwise.
+Read it from their releases and rules, fresh for each job; unclear counts as production. They use AEP: their own lines count, and you never change them.

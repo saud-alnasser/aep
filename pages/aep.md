@@ -109,7 +109,7 @@ step, and again after a shortened chat.
 - `work/fast-checks.md`: something is slow or to be made faster, the product itself, its tests, a build or the checks on GitHub, or a check on GitHub didn't start or gives no clear answer
 - `work/files-and-disk.md`: a file or a tool's output needs a place, a work folder is made or removed, a large build or install starts, or space on the disk is short
 - `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
-- `work/half-built.md`: a project that already does something gets its first finish line, moves up in AEP, or has old plans
+- `work/half-built.md`: a project that already does something gets its first finish line, comes from version 5, or has old plans
 - `work/helpers.md`: a helper or a thread is about to start and needs a model, a model failed twice, large work gets its estimate, or usage runs low
 - `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the Board is to be set up or seen in Claude
 - `work/someone-elses-project.md`: the project belongs to someone else: a job there begins, its rules are read, or something is about to be sent to it

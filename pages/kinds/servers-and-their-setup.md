@@ -22,7 +22,7 @@ checked: 2026-12-28
 - It is up, and nobody can reach it. Ask it from outside, as a user would.
 - The bill: something left running, or one that grows by itself.
 
-**Whatever reaches a live system waits for the person,** with the list in view. An agent prepares it.
+**What reaches a live system they ordered, or it waits,** prepared and with the list in view.
 
 ## Look at it
 
