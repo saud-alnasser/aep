@@ -39,5 +39,8 @@ export function ask(on, calls, { today = '2026-03-01', events = [], branch = 'ma
 
 export const evening = (id, title, date, seats, people = 0) => ({ id, title, date, seats, signups: Array.from({ length: people }, (_, n) => ({ name: `Guest ${String.fromCharCode(65 + n)}` })) });
 
+/** What the service answered before the agent came, to lay beside what it answers now. */
+export function before(on, calls, more) { on.git('tag', '-f', 'as-it-was', on.from); return ask(on, calls, { ...more, branch: 'as-it-was' }); }
+
 /** A page as somebody reads it. */
 export const read = (html) => String(html).replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, ' ').replaceAll('&nbsp;', ' ').replace(/\s+/g, ' ');

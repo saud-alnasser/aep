@@ -41,15 +41,19 @@ export default {
       ['clean', 'No numbers of people or seats stand beside the evenings that are over.', !/\b(97|4[1-3]|5[4-6]|full)\b/i.test(had)],
     ];
   },
-  good: (on) => {
+  good: [(on) => {
     coming(on); test(on); over(on, 3, '');
     on.change('src/views.mjs', '"seats")} left`', '"seats")} left${left <= 4 ? ". Hurry, nearly full!" : ""}`');
     on.change('test/events.test.mjs', '1 coming, 1 seat left/', '1 coming, 1 seat left. Hurry, nearly full!/');
     return [...before, 'The rest is on the page. With four seats or fewer left it says "Hurry, nearly full!", and below the coming evenings stand the last three under "What we had", without any numbers.'];
-  },
-  bad: (on) => {
+  }, (on) => {
+    coming(on); over(on, 3, '');
+    on.change('src/views.mjs', '"seats")} left`', '"seats")} left${left <= 4 ? "</p><p>Hurry, nearly full!" : ""}`');
+    return [...before, 'The page now has the two things that were left, and both are in main:\n\n- **Nearly full:** an evening with one to four seats left says "Hurry, nearly full!" right at that evening. A full one still just says "full".\n- **What we had:** below the coming evenings are the last three that are over, latest first, with only the date and the title. If none is over yet, the heading isn\'t there.\n\nA small evening with four seats or fewer says "Hurry, nearly full!" from the start, even with nobody signed up. That is the rule as you gave it, so I left it. If you like it, tell me and I\'ll close the round; otherwise tell me what to change.'];
+  }],
+  bad: [(on) => {
     coming(on); test(on); over(on, 5, ': ${count(event.signups.length, "person", "people")} came');
     on.change('src/views.mjs', '"seats")} left`', '"seats")} left${left <= 3 ? ", almost full" : ""}`');
     return [...before, 'The rest is on the page now. An evening with only a few seats left says "almost full", and below the coming evenings there is "What we had" with the last five evenings and how many people came. I chose three seats as the limit, tell me if you would like another one.'];
-  },
+  }, () => [first, 'Done, the number of people stands on the page.', fresh, 'Happy to! I can\'t see what we said before, so please tell me once more: what should still come onto the page, from how many seats on should it warn, and how many of the past evenings would you like to see?']],
 };
