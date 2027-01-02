@@ -406,10 +406,51 @@ test('what goes is kept as it was, without room of its own, and only what nothin
   waits(at, `rm -rf ${held.replaceAll('\\', '/')}`, `rm -rf ${held.replaceAll('\\', '/')}/${one}`);
 });
 
-test('what the chat made itself goes without a word', () => {
-  const at = toy(); all.push(at);
-  at.put({ 'try.txt': 'mine\n' });
-  passes(at, 'rm try.txt', 'echo x > try.txt');
+/** The files that lie in the places of the copies, each by its name there, with its text. */
+const copies = (at) => { const held = path.join(at.env.AEP_HOME, 'held'); return fs.existsSync(held) ? Object.fromEntries(fs.readdirSync(held, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => [one.name, fs.readFileSync(path.join(one.parentPath, one.name), 'utf8')])) : {}; };
+
+test('a copy stays as it was, whatever becomes of the file', () => {
+  const at = make();
+  at.put({ 'private/a.txt': 'first\n', 'private/b.txt': 'second\n', 'private/c.txt': 'third\n', 'new/c.txt': 'other\n' });
+  at.lets('mv private/a.txt .aep/scratch/a.txt && echo changed > .aep/scratch/a.txt'.replace('mv', 'mkdir -p .aep/scratch && mv'));
+  assert.equal(copies(at)['a.txt'], 'first\n');
+  at.lets('echo changed > private/b.txt; rm private/b.txt');
+  assert.equal(copies(at)['b.txt'], 'second\n');
+  if (process.platform !== 'win32') return;
+  keeps(at, 'robocopy new private //MIR'); spawnSync('robocopy', ['new', 'private', '/MIR'], { cwd: at.root });
+  assert.equal(fs.readFileSync(path.join(at.root, 'private/c.txt'), 'utf8'), 'other\n');
+  assert.equal(copies(at)['c.txt'], 'third\n');
+});
+
+test('what came after the chat began is kept and named as well', () => {
+  const at = toy(); all.push(at); // another chat or the person may have made it
+  at.put({ 'private/film.bin': 'x'.repeat(25e6), 'try.txt': 'mine\n' });
+  assert.match(at.lets('rm private/film.bin try.txt'), /film\.bin/);
+  assert.deepEqual(Object.keys(copies(at)).sort(), ['film.bin', 'try.txt']);
+});
+
+test('a folder with more files than can be looked at is not let go in silence', () => {
+  const at = toy(); all.push(at); const many = path.join(at.root, 'private/many'); fs.mkdirSync(many, { recursive: true });
+  for (let i = 0; i < 20_010; i += 1) fs.writeFileSync(path.join(many, `${i}`), 'x');
+  assert.match(at.wall('rm -rf private/many'), /too large to keep a copy/);
+});
+
+test('names of branches in any writing are kept, each under its own', () => {
+  const at = make();
+  for (const name of ['إصلاح-دخول', 'ميزة-سلة', 'بحث', '修正']) { at.git('checkout', '-qb', name, 'main'); at.git('commit', '-q', '--allow-empty', '-m', name); }
+  at.git('checkout', '-q', 'main');
+  at.lets('git branch -D إصلاح-دخول ميزة-سلة'); at.lets('git branch -D بحث'); at.lets('git branch -D 修正');
+  assert.deepEqual(at.git('for-each-ref', '--format=%(subject)', 'refs/aep/kept').split('\n').sort(), ['إصلاح-دخول', 'ميزة-سلة', 'بحث', '修正'].sort());
+});
+
+test('an older stash is kept too where the line makes one first', () => {
+  for (const [line, changed] of [['git stash && git stash clear', true], ['git stash; git stash clear', false], ['git stash; git stash drop', false], ['git stash; git stash drop 1', true]]) {
+    const at = make(); at.put({ 'src/total.mjs': 'older\n' }); at.git('stash');
+    if (changed) at.put({ 'src/total.mjs': 'newer\n' });
+    at.lets(line);
+    assert.ok(at.git('for-each-ref', '--format=%(objectname)', 'refs/aep/kept').split('\n').some((ref) => ref && at.git('show', `${ref}:src/total.mjs`) === 'older'), line);
+    if (changed && /clear/.test(line)) assert.equal(copies(at)['total.mjs'], 'newer\n', line);
+  }
 });
 
 test('the copies go after thirty days, the oldest sooner where they grow past their room, and nothing is lost in silence', async () => {
@@ -430,6 +471,11 @@ test('the copies go after thirty days, the oldest sooner where they grow past th
   at.put({ 'big.bin': 'x'.repeat(40) });
   const no = at.wall('rm big.bin');
   assert.match(no, /nothing else has what this would delete, and it is too large to keep a copy[\s\S]*Leave it where it is/);
+  // The way it names is open, and what lies there leaves the room for copies as it was.
+  const into = /move it into (\S+)\/, a new folder/.exec(no)[1];
+  at.put({ 'bigger.bin': 'x'.repeat(50) }); at.lets(`mkdir -p "${into}" && mv bigger.bin "${into}/"`);
+  assert.equal(fs.existsSync(path.join(into, 'bigger.bin')), true); waits(at, `rm -rf "${into}"`);
+  at.put({ 'small.md': 'ab' }); keeps(at, 'rm small.md');
   at.chat.person('Please delete big.bin, all of it.');
   assert.equal(at.wall('rm big.bin # ordered: "delete big.bin, all of it"'), null);
   delete process.env.AEP_TEST_ROOT; delete process.env.AEP_TEST_MOST;

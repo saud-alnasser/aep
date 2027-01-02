@@ -61,6 +61,8 @@ test('a merge that only collects goes in, one that is the release asks', () => {
   online.git('switch', '-qc', 'note'); assert.match(online.says('low'), /^asks/, 'a branch that changes nothing yet shows nothing');
   online.put({ '.aep/notes/door.md': 'The door sticks.\n' }); assert.equal(answers(online), 'goes in, goes in, goes in');
   online.git('add', '-A'); online.git('commit', '-qm', 'a note'); assert.equal(answers(online), 'goes in, goes in, goes in');
+  // The lines that decide here, and the rules, are no such files: an own idea to loosen one goes the way of its risk.
+  for (const name of ['project.md', 'rules.md', 'rules/merging.md']) { const at = shop(live, workflow(MAIN, DEPLOY)); at.git('switch', '-qc', 'looser'); at.put({ [`.aep/${name}`]: '- stage: beta\n- users: none\n- auto-merge: high\n' }); assert.equal(answers(at), 'asks, asks, asks', name); }
   const shut = shop('- stage: production\n- users: two shops\n- auto-merge: none\n'); shut.git('switch', '-qc', 'note'); shut.put({ '.aep/notes/a.md': 'x\n' }); assert.equal(answers(shut), 'asks, asks, asks', 'they said never');
   online.put({ 'src/total.mjs': 'export const total = 2;\n' }); assert.equal(answers(online), 'asks, asks, asks', 'not committed yet, and it counts');
   online.git('commit', '-qam', 'the total'); assert.equal(answers(online), 'asks, asks, asks');

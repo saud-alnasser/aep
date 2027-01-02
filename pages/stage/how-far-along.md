@@ -45,7 +45,7 @@ First: whose project is it? Somebody else's asks, unless its own rules let a ris
 
 - Live is production. Alpha and beta are not.
 - **A merge that only collects in main reaches nobody yet:** the release does, and it asks. Live, used, and each merge goes online at once: then the merge is the release. So it is at any stage where what goes out can't be taken back, such as a version of a package.
-- A change to nothing but files under `.aep/` reaches nobody and goes in, unless each merge asks or puts something out for good.
+- A change to nothing but files under `.aep/` reaches nobody and goes in, but for its rules and `project.md`, which count by their risk, and unless each merge asks or puts something out for good.
 - "Asks" means: unless they ordered it. "Put it live" covers the merge that does it.
 - A check that failed stops a merge in every field.
 - Something this doesn't name: could people who use it meet a problem? That decides, not caution.

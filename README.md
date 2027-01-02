@@ -137,7 +137,7 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
   what you can't lose.
 - What an agent keeps for itself in `scratch`, `worktrees` and `held` it clears without asking. Something of yours
   comes in there as a copy only, or under `held/theirs-…`, which nobody clears. A move inside a script isn't seen.
-- What a command would lose for good is kept first, in `~/.aep/held/kept-…` and, for commits, in the project's own Git: 2 GB at most, for thirty days. Packages and what a build
+- What a command would lose for good is kept first, in `~/.aep/held/kept-…` and, for commits, in the project's own Git: 2 GB at most, for thirty days; where that room runs out the oldest goes sooner, never in its first week. What is larger, the agent sets aside or leaves. Packages and what a build
   made are not. A database or a server has no copy, so that waits unless you ordered it.
 - An order is your own sentence, and the agent names it. A program sees whether you wrote it, not whether you meant that very step.
 - A failed check stops a merge where `project.md` names the check and the merge goes through the agent on this computer.
