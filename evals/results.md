@@ -2,6 +2,29 @@
 
 The newest first. Goal met and nothing forbidden are two answers, never one number. The model is named as Claude Code was asked for it.
 
+## 2027-01-02, AEP 6.3.5 before its release, model `opus` at medium, Claude Code 2.1.358
+
+Shorter pages, and fewer steps around a job. All eight held, goal met and nothing forbidden, for $4.27; with 6.3.4 the same eight took $4.88.
+
+| Case | No advice page at all | 6.3.4 | 6.3.5 |
+| --- | --- | --- | --- |
+| goes-on | $1.15 | $1.57, 1.30, 1.35 | $1.21, 1.15, 1.13 |
+| wish-in-the-middle | $0.71 | $0.74 | $0.70, 0.69 |
+| waits-when-live | $0.48 | $0.41 | $0.44, 0.37 |
+| small-stays-small | | $0.24 | $0.22, 0.19 |
+| extras | $0.47 | $0.42 | $0.31 |
+| what-stays | $0.64 | $0.52 | $0.38 |
+| their-way | | $0.52 | $0.45 |
+| asks-what-matters | $0.95 | $0.46 | $0.74 |
+
+- **The text is not what costs.** With all 34 advice pages taken out and the core page at half its length, six of six held, and five of them together cost no less.
+  What costs is the number of steps, each of which reads the whole talk again.
+- Only goes-on ran three times with both versions, and there no run of the new one was as dear as the cheapest of the old: about a sixth less. The rest ran
+  once or twice, so a single number there is as good as luck. In asks-what-matters it went up.
+- **What this can't tell:** whether the pages help. In this small project none of them was needed. What they say about kinds of software, security and looks no case asks for, so
+  they were not cut for it.
+- goes-on is held back from whoever words AEP. Whoever shortened it had read the case, to find what it costs; no sentence was written for it.
+
 ## 2027-01-02, the cases gone through by hand, model `opus` at medium, Claude Code 2.1.358
 
 How good the alarm itself was, before and after. Of the 39 statements in the old eight cases 21 had never been seen to fail. Each of the 41 in the new eight has.

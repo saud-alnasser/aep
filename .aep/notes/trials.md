@@ -26,6 +26,8 @@ Tests say what a program does. This says what agents made of the pages. All of i
 - **Wishes, the private page (with invented notes), setup, the move from version 5, clearing work folders:** in use here, on Windows.
 - **Eight broad tasks,** once with AEP 6.3.4 and once without AEP: `evals/results.md`. Two of them show what AEP adds, work that goes on in a new chat and a wish for later; the others can
   only hear it do harm.
+- **AEP without its advice pages:** six of the evals held with all 34 taken out, and cost the same. In a small project nobody needs them; about large work, security or looks
+  that says nothing, 2027-01-02.
 
 ## Not tried
 

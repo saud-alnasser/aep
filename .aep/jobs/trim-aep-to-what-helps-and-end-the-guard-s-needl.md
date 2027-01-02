@@ -27,8 +27,16 @@ AEP is shorter and cheaper to work with, and nothing that helps is lost.
 - 2027-01-02: the case `goes-on` is marked as held back from whoever words AEP. I read it and its talk, since the question was why it costs five times as much. No sentence is written for it. By the agent
 - 2027-01-02: a line that breaks a file on purpose and puts it back from a copy is part of the repair: AEP asks for that very proof, and the guard held it more than twenty times in real chats this week. By the agent
 
+- 2027-01-02: the pages on kinds of software, security and looks are not cut further: no case can hear them, so "no difference" proves nothing there. By the agent
+- 2027-01-02: what follows a `git clone` or `git worktree add` by `;` and a `cd` is held where the same file has unsaved work in the folder before: those two can fail, and then it would be lost. By the agent
+
 ## done
+
+- The guard: eight of 73 held real lines go free. Four looks by others found holes, also some that were there before; all that an ordinary line meets are closed.
+- Where advice comes from moved into `.aep/notes/what-pages-rest-on.md`. The stage page and the finish-line page are shorter, the start of a chat names the missing lines itself, a job's folder goes in one line.
+- A reader laid old and new side by side; ten things were put back or corrected.
+- Runs for $15.04 in all, in `evals/results.md`.
 
 ## next
 
-- the guard
+- The release 6.3.5 waits for the person's yes. Then: newest main, the check, merge, `setup.mjs`.
