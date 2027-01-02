@@ -9,7 +9,7 @@ This repository's own `.aep/` reads as if it had just begun with version 5.1: no
 
 ## decisions
 
-- The nineteen efforts of versions 4 and 5.0 were removed here and stand only in Git. Since 2026-12-22 a fresh start deletes no finished work: [90-finished-efforts-stay](90-finished-efforts-stay.md).
+- The nineteen earlier efforts, 4.x and 5.x, were removed here and stand only in Git. Since 2026-12-22 a fresh start deletes no finished work: [90-finished-efforts-stay](90-finished-efforts-stay.md).
 
 ## done
 

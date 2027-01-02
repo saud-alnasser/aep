@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: in an invented project a chat that was shortened got its job's page whole; a new chat got a line for that job with its next step, 2027-01-02
+proof: in an invented project a chat that was shortened got its job's page whole; a new chat got a line for that job with its next step, 2027-01-02. `tests/start.test.mjs "the job of this chat comes back after a compact"` repeats the first
 ---
 # A job comes back after a long chat
 

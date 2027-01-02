@@ -11,7 +11,7 @@ Each of these was tried the simpler way in version 5, or attacked in review. The
 - **Nothing on the board is guessed.** What can't be surely known is left out, and a chat that wrote nothing for half an hour isn't shown at work.
 - **An answer on the board is never a permission.** That is given in the thread alone, by the person's own hand.
 - **The board starts one command only, in one exact form, out of main.** Any page on this computer could otherwise start something.
-- **The Board in Claude is a page for each project,** since a page can't tell where it was opened. One private Sheet holds the data of all.
+- **The Board in Claude is a page for each project,** since a page can't tell where it was opened. One private Sheet holds the data of all, but work for an authority or a client has its own.
 - **A move takes its old places along.** A chat that is open still looks for its hooks where they stood.
 - **The check is read from main,** so that a change can't pick its own judge.
 - **A pull request is judged at the commits GitHub holds, never by its branch's name.** By name it could be passed six ways: a fork,

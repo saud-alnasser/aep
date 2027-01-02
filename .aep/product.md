@@ -4,12 +4,12 @@ AEP lets one person direct AI agents and trust what comes back. They talk to one
 all of it, up to the finished thing.
 
 It is for any kind of project, also one that doesn't use AEP. The people there see work as if the person had done it
-their way, and the person keeps their own way of working.
+their way, and the person keeps their own way of working. A project's own rules come before AEP's.
 
 ## What it rests on
 
 - **The person's attention is the currency.** It isn't wasted.
-- **Safeguards where they are needed.** What can't be undone waits for the person's yes.
+- **Safeguards are needed.** What can't be undone, a release, and what is theirs to decide wait for the person's yes.
 - **The best that is known.** It learns from Anthropic, from professional engineers who build with agents, and from Boris
   Cherny, who made Claude Code, and how he uses it.
 - **What Claude can do is put to good use,** above all leading many agents.

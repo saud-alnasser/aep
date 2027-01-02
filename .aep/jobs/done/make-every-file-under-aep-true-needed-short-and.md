@@ -30,7 +30,7 @@ that methodologically", and "meticulously". Every file under this repository's o
 
 - 2027-01-02: the product page takes the person's words of that day, and keeps their four principles of 2026-12-29. The one on the simplest solution has their newer wording.
 - 2027-01-02: "the creative Claude Boris" is read as Boris Cherny, who made Claude Code, and "better lesson" as the bitter lesson.
-- 2027-01-02: out of the product page, each with its reason. The pillars: the person's own words say the same. "One effort is one branch": `.aep/features/a-job/own-folder.md` has it. Node and
+- 2027-01-02: out of the product page, each with its reason. The pillars: the person's own words say the same; merges no longer wait each time, a program decides by stage, users and risk. "One effort is one branch": `.aep/features/a-job/own-folder.md` has it. Node and
   Git alone: `how-well/needs-nothing.md` has it. Deleting only what is one's own: `.aep/notes/decisions.md` has it. "The state is in the repository": not so in a project without
   AEP. "The same for every agent and runtime" and "no setup for one provider's models": the person put Claude first on 2027-01-01. The look: it was version 5's.
 - 2027-01-02: the 30 finished efforts of version 5 become job pages: goal, limits, decisions with the person's words, what came of it. Each names the command that shows its whole
@@ -41,7 +41,7 @@ that methodologically", and "meticulously". Every file under this repository's o
 
 Lines that hang on the verdict about AEP's design:
 
-- `.aep/product.md`: "The best that is known", "What Claude can do is put to good use" and "Safeguards where they are needed".
+- `.aep/product.md`: "The best that is known", "What Claude can do is put to good use" and "Safeguards are needed".
 - `.aep/rules/authoring.md`: "Write what a current model would not do unasked", "The simplest repair first", "Every word is paid for".
 - `.aep/rules/claude-code.md`: the sum and the day, if that page is read whole again.
 - `.aep/notes/decisions.md`: each line may be asked about anew.
@@ -49,6 +49,15 @@ Lines that hang on the verdict about AEP's design:
 
 ## done
 
+- Before: 127 files in Git, now 119: 58 as they were, 30 changed, 39 gone, 31 new. 30 specs became job pages; 9 pictures and old notes went with them and stand in Git at `59e6eb47`.
+- Wrong and put right, beside wording: the product page (three dead links, merges that always wait, version 5's words and look); two decisions (two Boards in Claude, pages
+  that name no model); what the faults list does with a repaired one; how long GitHub's check takes; four feature pages (what a new chat sees of a job, how long a
+  commit without a job is held, how often the board asks GitHub, what it asks outside); three finished jobs that still waited for a yes.
+- The same 50 features are counted as before, 7 of them not known. The board shows all 28 jobs of iteration 1 as done, and nothing else moved. The branch of pull request 120 merges without a conflict.
+- The fresh agent found one wrong sentence (the Board's Sheet), three things changed without a word, and three small ones. All are put right. The thirty job pages agree with the old specs by
+  a comparison of checks, commits, dates, releases and quotes; it did not read all thirty old specs whole.
+- Not checked: the Board in a real second computer's hands, and the other things the feature pages name as not shown. Proofs that only name a test were not tried again.
+
 ## next
 
-- A look with fresh eyes, the check, one pull request. It waits for the person.
+- The pull request waits for the person, together with the verdict on AEP's design. Then: newest main, the check, merge.

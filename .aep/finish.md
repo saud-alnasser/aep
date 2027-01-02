@@ -18,11 +18,11 @@ AEP works the same on the computer that somebody else has.
 
 - **A project that was half built is moved without loss**: done in real ones, this one first, and what they showed is repaired in the page that says how
 - **Feedback comes in rounds, with before and now side by side**
-- **The checks of a pull request answer in under two minutes**: they took eight to nine on Windows on 2027-01-02 (#106)
+- **The checks of a pull request answer in under two minutes**: they took about nine on Windows on 2027-01-02 (#106)
 - **The page on fast checks names two traps**: a skipped job counts as passed, and each job is billed by the full minute (#106)
 - A docs site with guides and a worked example, and a place where strangers find AEP (#83)
 - A try with another tool than Claude Code, before the README says that it works
-- **An eval of AEP against the version before, several runs of each**: against no AEP it ran once, on 2027-01-02
+- **An eval of AEP against none, and against the version before**: against none each case ran once, on 2027-01-02, a sign and no measure
 
 ## someday
 
