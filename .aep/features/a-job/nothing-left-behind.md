@@ -1,6 +1,6 @@
 ---
 iteration: i2
-proof: `tests/leftovers.test.mjs`
+proof: a folder whose branch was in main but whose own log still named an older commit stopped the clearing line, and one with nothing of its own let it go on, 2027-01-02
 ---
 # A finished job's folder goes, with nothing lost in it
 

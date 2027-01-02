@@ -5,7 +5,7 @@
 AEP is shorter and cheaper to work with, and nothing that helps is lost.
 
 - serves: none
-- release: i6
+- release: 6.3.5
 - What an agent reads is mapped: its size, its cost, why it is there, and whether an eval can hear its absence.
 - What is only scaffolding goes, in groups, tried by the cases that can hear each.
 - The guard no longer holds what it can know to be safe: a try file named by a variable or after a `cd`, a file put back from a copy the same line made, and the page that the job's own program wrote.
